@@ -7,7 +7,8 @@ import {defineConfig} from 'vite';
 export default defineConfig(() => {
   return {
     // Menggunakan relative base path agar siap di-deploy ke GitHub Pages maupun sub-path hosting
-    base: './',
+    base: '/
+LB_Web_Reseller/,
     plugins: [
       react(),
       tailwindcss(),
