@@ -1,0 +1,6 @@
+{
+  "name": "LB_Web_Reseller",
+  "description": "Platform white-label reseller produk digital dengan backend Google Sheets Apps Script, manajemen multi-tenant, katalog custom, CRM pembeli, dan kustomisasi tema warna.",
+  "requestFramePermissions": [],
+  "majorCapabilities": []
+}
