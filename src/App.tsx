@@ -1,401 +1,279 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { AlertCircle, CheckCircle2, X } from 'lucide-react';
-import { AdminDashboard } from './components/AdminDashboard';
-import { ApiSettingsModal } from './components/ApiSettingsModal';
-import { ChangePasswordModal } from './components/ChangePasswordModal';
-import { LoginView } from './components/LoginView';
-import { StorefrontView } from './components/StorefrontView';
-import { checkAuthStatus } from './services/authService';
+import React, {useCallback, useEffect, useState} from 'react';
+import {Settings} from 'lucide-react';
+import type {
+  AppView,
+  AuthCredentials,
+  AuthUser,
+  CategoryItem,
+  ProductItem,
+  StoreDesign,
+} from './types/store';
 import {
-  fetchAllDataFromSheets,
-  getTenantTheme,
-  loadAllTenantThemes,
-  loadApiSettings,
-  loadDemoDatabase,
-  mutateSheetRow,
-  resetDemoDatabase,
-  saveApiSettings,
-  saveTenantTheme,
-} from './services/sheetsApi';
-import {
-  AuthSession,
-  CrudAction,
-  ResellerDatabase,
-  SheetTabName,
-  TenantThemeConfig,
-} from './types/reseller';
+  fetchStorefront,
+  getActiveStoreSlugFromUrl,
+  getGasApiUrl,
+  updateUrlStoreSlug,
+} from './services/gasApi';
+import {getContrastTextColor, sanitizeHexColor, sanitizeSlug} from './utils/security';
+import {TopHeader} from './components/TopHeader';
+import {StorefrontView} from './components/StorefrontView';
+import {LoginView} from './components/LoginView';
+import {DashboardView} from './components/DashboardView';
+import {GasConfigModal} from './components/GasConfigModal';
+import {ToastContainer, type ToastItem} from './components/ToastContainer';
 
-interface ToastMessage {
-  id: number;
-  type: 'success' | 'error';
-  text: string;
-}
+const DEFAULT_DESIGN: StoreDesign = {
+  slug_toko: 'pusat',
+  nama_toko: 'Etalase Digital',
+  tagline: 'Platform Katalog Produk Digital Multi-Tenant White-Label',
+  warna_utama: '#0F172A',
+  warna_aksen: '#84CC16',
+  logo_url: '',
+  background_url: '',
+  no_whatsapp: '',
+};
 
-class AppErrorBoundary extends React.Component<
-  { children: React.ReactNode },
-  { hasError: boolean; message: string }
-> {
-  constructor(props: { children: React.ReactNode }) {
-    super(props);
-    this.state = { hasError: false, message: '' };
-  }
+export default function App() {
+  const [activeSlug, setActiveSlug] = useState<string>(() => getActiveStoreSlugFromUrl());
+  const [currentView, setCurrentView] = useState<AppView>('storefront');
+  const [design, setDesign] = useState<StoreDesign>(DEFAULT_DESIGN);
+  const [categories, setCategories] = useState<CategoryItem[]>([]);
+  const [products, setProducts] = useState<ProductItem[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [hasGasUrl, setHasGasUrl] = useState<boolean>(() => Boolean(getGasApiUrl()));
 
-  static getDerivedStateFromError(error: Error) {
-    return { hasError: true, message: error?.message || 'Terjadi kesalahan antarmuka.' };
-  }
+  // Storefront filters
+  const [selectedCategory, setSelectedCategory] = useState<string>('ALL');
+  const [searchQuery, setSearchQuery] = useState<string>('');
+  const [copiedLink, setCopiedLink] = useState(false);
 
-  render() {
-    if (this.state.hasError) {
-      return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-            <h1 className="text-lg font-bold font-display text-slate-900">
-              Terjadi Gangguan Tampilan
-            </h1>
-            <p className="text-sm text-slate-600">{this.state.message}</p>
-            <button
-              type="button"
-              onClick={() => window.location.reload()}
-              className="px-4 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800"
-            >
-              Muat Ulang Halaman
-            </button>
-          </div>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
+  // In-memory auth session (never persisted in localStorage/sessionStorage)
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null);
+  const [authCredentials, setAuthCredentials] = useState<AuthCredentials | null>(null);
 
-function detectInitialStoreSlug(): string | null {
-  try {
-    const params = new URLSearchParams(window.location.search);
-    const queryStore = params.get('store');
-    if (queryStore && queryStore.trim()) {
-      return queryStore.trim().toLowerCase();
-    }
-    const hash = window.location.hash;
-    const match = hash.match(/^#\/store\/([^/?]+)/i);
-    if (match && match[1]) {
-      return decodeURIComponent(match[1]).toLowerCase();
-    }
-  } catch {
-    // Abaikan
-  }
-  return null;
-}
+  // GAS configuration modal (Super Admin only)
+  const [isGasModalOpen, setIsGasModalOpen] = useState(false);
 
-function ResellerAppInner() {
-  const initialApi = useMemo(() => loadApiSettings(), []);
-  const initialSlug = useMemo(() => detectInitialStoreSlug(), []);
+  // Toast notifications
+  const [toasts, setToasts] = useState<ToastItem[]>([]);
 
-  const [apiUrl, setApiUrl] = useState<string>(initialApi.apiUrl);
-  const [useDemoMode, setUseDemoMode] = useState<boolean>(initialApi.useDemoMode);
-  const [db, setDb] = useState<ResellerDatabase>(() => loadDemoDatabase());
-  const [themesMap, setThemesMap] = useState<Record<string, TenantThemeConfig>>(() =>
-    loadAllTenantThemes()
-  );
-
-  // Sesi autentikasi disimpan ketat hanya di memori React (tidak di localStorage/sessionStorage)
-  const [authSession, setAuthSession] = useState<AuthSession | null>(null);
-  const [superAdminConfigured, setSuperAdminConfigured] = useState<boolean>(false);
-  const [changePasswordOpen, setChangePasswordOpen] = useState<boolean>(false);
-
-  const [viewMode, setViewMode] = useState<'admin' | 'storefront'>(() =>
-    initialSlug ? 'storefront' : 'admin'
-  );
-  const [activeTenantId, setActiveTenantId] = useState<string>(() => {
-    const initialDb = loadDemoDatabase();
-    if (initialSlug) {
-      const matched = initialDb.Tenants.find(
-        (t) => t.slug.toLowerCase() === initialSlug
-      );
-      if (matched) return matched.tenant_id;
-    }
-    return initialDb.Tenants[0]?.tenant_id || 'T-01';
-  });
-
-  const [loading, setLoading] = useState<boolean>(false);
-  const [mutating, setMutating] = useState<boolean>(false);
-  const [settingsOpen, setSettingsOpen] = useState<boolean>(false);
-  const [toast, setToast] = useState<ToastMessage | null>(null);
-
-  const showToast = useCallback((type: 'success' | 'error', text: string) => {
-    const id = Date.now();
-    setToast({ id, type, text });
+  const notify = useCallback((type: ToastItem['type'], message: string) => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setToasts((prev) => [...prev, {id, type, message}]);
     setTimeout(() => {
-      setToast((prev) => (prev && prev.id === id ? null : prev));
-    }, 4000);
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 3500);
   }, []);
 
-  const refreshAuthStatus = useCallback(
-    async (targetUrl: string, demoActive: boolean) => {
-      const status = await checkAuthStatus(targetUrl, demoActive);
-      setSuperAdminConfigured(status.superAdminConfigured);
-    },
-    []
-  );
+  const loadStorefront = useCallback(async (slugToLoad: string) => {
+    const gasUrl = getGasApiUrl();
+    setHasGasUrl(Boolean(gasUrl));
+    if (!gasUrl) {
+      setDesign({...DEFAULT_DESIGN, slug_toko: slugToLoad});
+      setCategories([]);
+      setProducts([]);
+      setErrorMessage(null);
+      setIsLoading(false);
+      return;
+    }
 
-  const loadData = useCallback(
-    async (targetUrl: string, demoActive: boolean) => {
-      await refreshAuthStatus(targetUrl, demoActive);
-
-      if (demoActive || !targetUrl.trim()) {
-        setDb(loadDemoDatabase());
-        return;
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      const data = await fetchStorefront(slugToLoad);
+      setDesign(data.design || {...DEFAULT_DESIGN, slug_toko: slugToLoad});
+      setCategories(data.categories);
+      setProducts(data.products);
+      setSelectedCategory('ALL');
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal memuat etalase.';
+      if (msg === 'GAS_URL_MISSING') {
+        setHasGasUrl(false);
+      } else {
+        setErrorMessage(msg);
       }
-
-      setLoading(true);
-      try {
-        const liveData = await fetchAllDataFromSheets(targetUrl);
-        setDb(liveData);
-        if (initialSlug) {
-          const matched = liveData.Tenants.find(
-            (t) => t.slug.toLowerCase() === initialSlug
-          );
-          if (matched) setActiveTenantId(matched.tenant_id);
-        } else if (
-          liveData.Tenants.length > 0 &&
-          !liveData.Tenants.some((t) => t.tenant_id === activeTenantId)
-        ) {
-          setActiveTenantId(liveData.Tenants[0].tenant_id);
-        }
-      } catch (err) {
-        showToast(
-          'error',
-          err instanceof Error
-            ? err.message
-            : 'Gagal mengambil data dari Google Sheets.'
-        );
-      } finally {
-        setLoading(false);
-      }
-    },
-    [activeTenantId, initialSlug, refreshAuthStatus, showToast]
-  );
+      setCategories([]);
+      setProducts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    void loadData(apiUrl, useDemoMode);
-  }, [apiUrl, useDemoMode, loadData]);
+    loadStorefront(activeSlug);
+  }, [activeSlug, loadStorefront]);
 
-  const activeTenant = useMemo(() => {
-    const targetId =
-      authSession?.role === 'tenant_admin' && authSession.tenant_id
-        ? authSession.tenant_id
-        : activeTenantId;
-    return (
-      db.Tenants.find((t) => t.tenant_id === targetId) ||
-      db.Tenants[0] ||
-      null
-    );
-  }, [db.Tenants, activeTenantId, authSession]);
-
-  const activeTheme = useMemo(() => {
-    return getTenantTheme(themesMap, activeTenant?.tenant_id || 'T-01');
-  }, [themesMap, activeTenant]);
-
-  const handleSaveApiSettings = async (nextUrl: string, nextDemoMode: boolean) => {
-    saveApiSettings(nextUrl, nextDemoMode);
-    setApiUrl(nextUrl);
-    setUseDemoMode(nextDemoMode);
-    setAuthSession(null);
-    await loadData(nextUrl, nextDemoMode);
-    showToast(
-      'success',
-      nextDemoMode
-        ? 'Mode Demo Lokal diaktifkan.'
-        : 'Terhubung ke Google Sheets Apps Script.'
-    );
-  };
-
-  const handleResetDemo = () => {
-    const fresh = resetDemoDatabase();
-    setDb(fresh);
-    setActiveTenantId(fresh.Tenants[0]?.tenant_id || 'T-01');
-    setAuthSession(null);
-    showToast('success', 'Data Demo Lokal dikembalikan ke kondisi awal.');
-  };
-
-  const handleUpdateTheme = (tenantId: string, nextTheme: TenantThemeConfig) => {
-    const updatedMap = saveTenantTheme(tenantId, nextTheme);
-    setThemesMap(updatedMap);
-  };
-
-  const handleMutate = async (
-    sheet: SheetTabName,
-    action: CrudAction,
-    data: Record<string, unknown>,
-    rowIndex?: number
-  ): Promise<boolean> => {
-    setMutating(true);
-    const result = await mutateSheetRow({
-      apiUrl,
-      useDemoMode,
-      sheet,
-      action,
-      data,
-      rowIndex,
-      currentDemoDb: db,
-      session: authSession,
-    });
-    setMutating(false);
-
-    if (!result.ok) {
-      showToast('error', result.error || 'Gagal menyimpan perubahan.');
-      return false;
-    }
-
-    if (result.updatedDemoDb) {
-      setDb(result.updatedDemoDb);
-    } else {
-      await loadData(apiUrl, useDemoMode);
-    }
-
-    const actionLabels: Record<CrudAction, string> = {
-      create: 'ditambahkan',
-      update: 'diperbarui',
-      delete: 'dihapus',
+  // Listen to browser back/forward for ?toko=...
+  useEffect(() => {
+    const onPopState = () => {
+      setActiveSlug(getActiveStoreSlugFromUrl());
     };
-    showToast('success', `Data pada ${sheet} berhasil ${actionLabels[action]}.`);
-    return true;
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // Sync dynamic white-label CSS variables & document title
+  const primaryColor = sanitizeHexColor(design.warna_utama, '#0F172A');
+  const accentColor = sanitizeHexColor(design.warna_aksen, '#84CC16');
+  const primaryContrast = getContrastTextColor(primaryColor);
+  const accentContrast = getContrastTextColor(accentColor);
+
+  useEffect(() => {
+    if (design.nama_toko) {
+      document.title = `${design.nama_toko} — Official Digital Store`;
+    }
+  }, [design.nama_toko]);
+
+  const handleSwitchSlug = (newSlug: string) => {
+    const clean = sanitizeSlug(newSlug) || 'pusat';
+    updateUrlStoreSlug(clean);
+    setActiveSlug(clean);
+    setCurrentView('storefront');
   };
 
-  const handleOpenStorefront = (tenantSlug?: string) => {
-    if (tenantSlug) {
-      const matched = db.Tenants.find((t) => t.slug === tenantSlug);
-      if (matched) setActiveTenantId(matched.tenant_id);
+  const handleCopyStoreLink = async () => {
+    try {
+      const shareUrl = new URL(window.location.href);
+      shareUrl.searchParams.set('toko', activeSlug);
+      await navigator.clipboard.writeText(shareUrl.toString());
+      setCopiedLink(true);
+      notify('success', `Link etalase (?toko=${activeSlug}) berhasil disalin!`);
+      setTimeout(() => setCopiedLink(false), 2000);
+    } catch {
+      notify('error', 'Gagal menyalin link etalase.');
     }
-    setViewMode('storefront');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  const handleLoginSuccess = (session: AuthSession) => {
-    setAuthSession(session);
-    if (session.role === 'tenant_admin' && session.tenant_id) {
-      setActiveTenantId(session.tenant_id);
-    }
-    setViewMode('admin');
-    showToast(
-      'success',
-      session.role === 'super_admin'
-        ? 'Berhasil masuk sebagai Super Admin.'
-        : `Berhasil masuk ke toko ${session.brand_name || session.tenant_id}.`
-    );
+  const handleLoginSuccess = (user: AuthUser, credentials: AuthCredentials) => {
+    setAuthUser(user);
+    setAuthCredentials(credentials);
+    setCurrentView('dashboard');
+    notify('success', `Selamat datang kembali, ${user.nama}!`);
   };
 
   const handleLogout = () => {
-    setAuthSession(null);
-    showToast('success', 'Anda telah keluar dari panel pengelola.');
+    setAuthUser(null);
+    setAuthCredentials(null);
+    setCurrentView('storefront');
+    notify('info', 'Anda telah keluar dari sesi pengelola.');
   };
 
-  return (
-    <>
-      {viewMode === 'storefront' ? (
-        <StorefrontView
-          db={db}
-          activeTenant={activeTenant}
-          theme={activeTheme}
-          onSwitchToAdmin={() => setViewMode('admin')}
-          onSelectTenantSlug={(slug) => {
-            const found = db.Tenants.find((t) => t.slug === slug);
-            if (found) setActiveTenantId(found.tenant_id);
-          }}
-        />
-      ) : !authSession ? (
-        <LoginView
-          apiUrl={apiUrl}
-          useDemoMode={useDemoMode}
-          superAdminConfigured={superAdminConfigured}
-          demoDb={db}
-          onLoginSuccess={handleLoginSuccess}
-          onSuperAdminClaimed={() => setSuperAdminConfigured(true)}
-          onOpenStorefront={() => handleOpenStorefront(activeTenant?.slug)}
-          onOpenApiSettings={() => setSettingsOpen(true)}
-        />
-      ) : (
-        <AdminDashboard
-          db={db}
-          session={authSession}
-          loading={loading}
-          mutating={mutating}
-          useDemoMode={useDemoMode}
-          apiUrl={apiUrl}
-          activeTenantId={activeTenant?.tenant_id || ''}
-          onSelectTenant={setActiveTenantId}
-          themesMap={themesMap}
-          activeTheme={activeTheme}
-          onUpdateTheme={handleUpdateTheme}
-          onRefresh={() => loadData(apiUrl, useDemoMode)}
-          onMutate={handleMutate}
-          onOpenApiSettings={() => setSettingsOpen(true)}
-          onOpenStorefront={handleOpenStorefront}
-          onOpenChangePassword={() => setChangePasswordOpen(true)}
-          onLogout={handleLogout}
-        />
-      )}
+  const rootStyle = {
+    '--primary-color': primaryColor,
+    '--accent-color': accentColor,
+    '--primary-contrast': primaryContrast,
+    '--accent-contrast': accentContrast,
+  } as React.CSSProperties;
 
-      <ApiSettingsModal
-        isOpen={settingsOpen}
-        onClose={() => setSettingsOpen(false)}
-        apiUrl={apiUrl}
-        useDemoMode={useDemoMode}
-        onSaveSettings={handleSaveApiSettings}
-        onResetDemo={handleResetDemo}
+  return (
+    <div
+      style={rootStyle}
+      className="min-h-screen flex flex-col bg-dot-canvas text-slate-900"
+    >
+      <TopHeader
+        design={design}
+        activeSlug={activeSlug}
+        currentView={currentView}
+        authUser={authUser}
+        copiedLink={copiedLink}
+        onNavigate={(view) => {
+          if (view === 'dashboard' && !authUser) {
+            setCurrentView('login');
+          } else {
+            setCurrentView(view);
+          }
+        }}
+        onCopyStoreLink={handleCopyStoreLink}
+        onOpenGasModal={() => setIsGasModalOpen(true)}
+        onSwitchSlug={handleSwitchSlug}
       />
 
-      {authSession && (
-        <ChangePasswordModal
-          isOpen={changePasswordOpen}
-          onClose={() => setChangePasswordOpen(false)}
-          session={authSession}
-          apiUrl={apiUrl}
-          useDemoMode={useDemoMode}
-          demoDb={db}
-          onSuccess={(updatedDemoDb) => {
-            if (updatedDemoDb) {
-              setDb(updatedDemoDb);
-            }
-            showToast('success', 'Password berhasil diperbarui.');
-          }}
-        />
-      )}
+      <main className="flex-1 min-w-0">
+        {currentView === 'storefront' && (
+          <StorefrontView
+            design={design}
+            categories={categories}
+            products={products}
+            selectedCategory={selectedCategory}
+            searchQuery={searchQuery}
+            isLoading={isLoading}
+            errorMessage={errorMessage}
+            hasGasUrl={hasGasUrl}
+            onSelectCategory={setSelectedCategory}
+            onSearchChange={setSearchQuery}
+            onRetryLoad={() => loadStorefront(activeSlug)}
+          />
+        )}
 
-      {/* Non-blocking Toast Notification */}
-      {toast && (
-        <div
-          role="status"
-          aria-live="polite"
-          className={`fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl border shadow-lg flex items-center gap-3 text-xs font-semibold transition-all ${
-            toast.type === 'success'
-              ? 'bg-emerald-950 text-emerald-50 border-emerald-800'
-              : 'bg-rose-950 text-rose-50 border-rose-800'
-          }`}
-        >
-          {toast.type === 'success' ? (
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-          ) : (
-            <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" />
-          )}
-          <span className="flex-1 leading-snug">{toast.text}</span>
-          <button
-            type="button"
-            onClick={() => setToast(null)}
-            className="opacity-70 hover:opacity-100"
-            aria-label="Tutup notifikasi"
-          >
-            <X className="w-3.5 h-3.5" />
-          </button>
+        {currentView === 'login' && (
+          <LoginView
+            hasGasUrl={hasGasUrl}
+            onLoginSuccess={handleLoginSuccess}
+            onBackToStorefront={() => setCurrentView('storefront')}
+          />
+        )}
+
+        {currentView === 'dashboard' && authUser && authCredentials && (
+          <DashboardView
+            authUser={authUser}
+            authCredentials={authCredentials}
+            onLogout={handleLogout}
+            onPreviewStorefront={handleSwitchSlug}
+            onActiveStoreDesignUpdated={(updated) => {
+              if (updated.slug_toko.toLowerCase() === activeSlug.toLowerCase()) {
+                setDesign(updated);
+              }
+            }}
+            onOpenGasModal={() => setIsGasModalOpen(true)}
+            onNotify={notify}
+          />
+        )}
+      </main>
+
+      <footer className="border-t-2 border-slate-900 bg-white px-4 sm:px-6 py-4">
+        <div className="max-w-[1320px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-600">
+          <span>
+            © {new Date().getFullYear()} {design.nama_toko || 'Etalase Digital'} · Official Digital Store
+          </span>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setCurrentView(authUser ? 'dashboard' : 'login')}
+              className="text-slate-800 hover:text-slate-900 underline"
+            >
+              {authUser ? 'Dashboard' : 'Login Pengelola'}
+            </button>
+            {authUser?.role === 'SUPER_ADMIN' && (
+              <button
+                type="button"
+                onClick={() => setIsGasModalOpen(true)}
+                className="inline-flex items-center gap-1.5 text-slate-800 hover:text-slate-900 underline"
+                title="Konfigurasi Server GAS"
+              >
+                <Settings size={13} />
+                <span>Konfigurasi Server GAS</span>
+              </button>
+            )}
+          </div>
         </div>
-      )}
-    </>
-  );
-}
+      </footer>
 
-export default function App() {
-  return (
-    <AppErrorBoundary>
-      <ResellerAppInner />
-    </AppErrorBoundary>
+      <GasConfigModal
+        isOpen={isGasModalOpen}
+        activeSlug={activeSlug}
+        onClose={() => setIsGasModalOpen(false)}
+        onSavedUrl={() => {
+          loadStorefront(activeSlug);
+          notify('success', 'Konfigurasi server GAS diperbarui.');
+        }}
+        onSwitchSlug={handleSwitchSlug}
+      />
+
+      <ToastContainer
+        toasts={toasts}
+        onDismiss={(id) => setToasts((prev) => prev.filter((t) => t.id !== id))}
+      />
+    </div>
   );
 }

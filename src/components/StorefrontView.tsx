@@ -1,770 +1,488 @@
-import React, { useMemo, useState } from 'react';
+import React, {useMemo, useState} from 'react';
 import {
-  ArrowRight,
-  ExternalLink,
-  KeyRound,
+  ArrowDown,
+  Layers,
   MessageCircle,
+  Package,
+  PackageOpen,
   Search,
-  ShieldCheck,
-  SlidersHorizontal,
-  X,
+  Sparkles,
+  Tag,
 } from 'lucide-react';
+import type {CategoryItem, ProductItem, StoreDesign} from '../types/store';
+import {SafeImage} from './SafeImage';
+import {ProductDetailModal} from './ProductDetailModal';
 import {
-  BuyerCrmRow,
-  ResellerDatabase,
-  TenantRow,
-  TenantThemeConfig,
-  computeBrandPalette,
-  formatRupiah,
-  formatWaHref,
-  safeStr,
-  sanitizeExternalUrl,
-} from '../types/reseller';
-import { ProductIcon } from './ProductIcon';
+  buildWhatsAppOrderUrl,
+  formatHargaRupiah,
+  parseDisplayPriceToNumber,
+  sanitizeHttpUrl,
+} from '../utils/security';
 
 interface StorefrontViewProps {
-  db: ResellerDatabase;
-  activeTenant: TenantRow | null;
-  theme: TenantThemeConfig;
-  onSwitchToAdmin: () => void;
-  onSelectTenantSlug: (slug: string) => void;
-}
-
-interface UnifiedCatalogItem {
-  id: string;
-  source: 'master' | 'custom';
-  kategori: string;
-  nama_produk: string;
-  ikon_url?: string;
-  gdrive_url: string;
-  hargaLabel: string;
+  design: StoreDesign;
+  categories: CategoryItem[];
+  products: ProductItem[];
+  selectedCategory: string;
+  searchQuery: string;
+  isLoading: boolean;
+  errorMessage: string | null;
+  hasGasUrl: boolean;
+  onSelectCategory: (catName: string) => void;
+  onSearchChange: (q: string) => void;
+  onRetryLoad: () => void;
 }
 
 export const StorefrontView: React.FC<StorefrontViewProps> = ({
-  db,
-  activeTenant,
-  theme,
-  onSwitchToAdmin,
+  design,
+  categories,
+  products,
+  selectedCategory,
+  searchQuery,
+  isLoading,
+  errorMessage,
+  hasGasUrl,
+  onSelectCategory,
+  onSearchChange,
+  onRetryLoad,
 }) => {
-  const [selectedCategory, setSelectedCategory] = useState<string>('Semua');
-  const [searchQuery, setSearchQuery] = useState<string>('');
-  const [selectedProduct, setSelectedProduct] = useState<UnifiedCatalogItem | null>(null);
-  const [buyerName, setBuyerName] = useState('');
-  const [buyerEmail, setBuyerEmail] = useState('');
-  const [accessModalOpen, setAccessModalOpen] = useState(false);
-  const [tokenInput, setTokenInput] = useState('');
-  const [emailLookupInput, setEmailLookupInput] = useState('');
-  const [verifiedRecord, setVerifiedRecord] = useState<{
-    buyer: BuyerCrmRow;
-    productName: string;
-    productUrl: string;
-  } | null>(null);
-  const [lookupError, setLookupError] = useState('');
+  const [ownerFilter, setOwnerFilter] = useState<'ALL' | 'SUPER_ADMIN' | 'RESELLER'>('ALL');
+  const [sortBy, setSortBy] = useState<'default' | 'price_asc' | 'price_desc' | 'name_asc'>(
+    'default',
+  );
+  const [activeProduct, setActiveProduct] = useState<ProductItem | null>(null);
 
-  const palette = computeBrandPalette(theme.primaryColor);
-  const isDarkSurface = theme.surfaceMode === 'deep-slate';
-
-  const radiusPx =
-    theme.radiusPreset === 'compact'
-      ? '8px'
-      : theme.radiusPreset === 'soft'
-        ? '18px'
-        : '12px';
-
-  const canvasBg = isDarkSurface
-    ? '#0f172a'
-    : theme.surfaceMode === 'tinted-canvas'
-      ? palette.soft
-      : '#f8fafc';
-
-  const surfaceBg = isDarkSurface ? '#1e293b' : '#ffffff';
-  const borderCol = isDarkSurface ? '#334155' : '#e2e8f0';
-  const textPrimary = isDarkSurface ? '#f8fafc' : '#0f172a';
-  const textMuted = isDarkSurface ? '#cbd5e1' : '#64748b';
-
-  const catalogItems = useMemo<UnifiedCatalogItem[]>(() => {
-    const masterItems: UnifiedCatalogItem[] = db.Master_Products.filter(
-      (m) => m.is_active
-    ).map((m) => ({
-      id: m.prod_id,
-      source: 'master',
-      kategori: m.kategori || 'Umum',
-      nama_produk: m.nama_produk,
-      ikon_url: m.ikon_url,
-      gdrive_url: m.gdrive_url,
-      hargaLabel: 'Lisensi Satuan',
-    }));
-
-    const customItems: UnifiedCatalogItem[] = db.Tenant_Products.filter(
-      (c) => !activeTenant || c.tenant_id === activeTenant.tenant_id
-    ).map((c) => ({
-      id: c.custom_id,
-      source: 'custom',
-      kategori: c.kategori || 'Produk Toko',
-      nama_produk: c.nama_produk,
-      gdrive_url: c.gdrive_url,
-      hargaLabel: formatRupiah(c.harga),
-    }));
-
-    return [...customItems, ...masterItems];
-  }, [db.Master_Products, db.Tenant_Products, activeTenant]);
-
-  const categories = useMemo(() => {
-    const set = new Set<string>(['Semua']);
-    catalogItems.forEach((item) => {
-      if (item.kategori) set.add(item.kategori);
-    });
-    return Array.from(set);
-  }, [catalogItems]);
-
-  const filteredCatalog = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    return catalogItems.filter((item) => {
-      if (selectedCategory !== 'Semua' && item.kategori !== selectedCategory) {
-        return false;
-      }
-      if (!q) return true;
-      return (
-        item.nama_produk.toLowerCase().includes(q) ||
-        item.kategori.toLowerCase().includes(q) ||
-        item.id.toLowerCase().includes(q)
-      );
-    });
-  }, [catalogItems, selectedCategory, searchQuery]);
-
-  const tenantTestimonials = useMemo(() => {
-    if (!activeTenant) return db.Testimonials;
-    return db.Testimonials.filter((t) => t.tenant_id === activeTenant.tenant_id);
-  }, [db.Testimonials, activeTenant]);
-
-  const handleVerifyAccess = (e: React.FormEvent) => {
-    e.preventDefault();
-    setLookupError('');
-    setVerifiedRecord(null);
-
-    const tokenClean = tokenInput.trim().toLowerCase();
-    const emailClean = emailLookupInput.trim().toLowerCase();
-
-    const found = db.Buyers_CRM.find((b) => {
-      const tokenMatches = safeStr(b.token_akses).trim().toLowerCase() === tokenClean;
-      const emailMatches =
-        !emailClean ||
-        safeStr(b.email_pembeli).trim().toLowerCase() === emailClean;
-      const tenantMatches =
-        !activeTenant || b.tenant_id === activeTenant.tenant_id;
-      return tokenMatches && emailMatches && tenantMatches;
-    });
-
-    if (!found) {
-      setLookupError(
-        'Token akses atau email tidak ditemukan. Pastikan kode token sesuai dengan yang diberikan admin.'
-      );
-      return;
-    }
-
-    const masterMatch = db.Master_Products.find((m) => m.prod_id === found.prod_id);
-    const customMatch = db.Tenant_Products.find((c) => c.custom_id === found.prod_id);
-    const productName =
-      masterMatch?.nama_produk || customMatch?.nama_produk || found.prod_id;
-    const productUrl = sanitizeExternalUrl(
-      masterMatch?.gdrive_url || customMatch?.gdrive_url
-    );
-
-    setVerifiedRecord({
-      buyer: found,
-      productName,
-      productUrl,
-    });
-  };
-
-  const brandName = activeTenant?.brand_name || 'Toko Digital';
-  const tagline = activeTenant?.tagline || 'Pusat Aset Digital';
-  const waHref = formatWaHref(
-    activeTenant?.wa_number,
-    `Halo ${brandName}, saya tertarik dengan produk digital di katalog Anda.`
+  const bgUrl = sanitizeHttpUrl(design.background_url);
+  const waCatalogUrl = buildWhatsAppOrderUrl(
+    design.no_whatsapp,
+    `Halo Admin ${design.nama_toko}, saya ingin bertanya dan memesan produk digital di etalase.`,
   );
 
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = products.filter((item) => {
+      if (selectedCategory !== 'ALL' && item.kategori !== selectedCategory) return false;
+      if (ownerFilter !== 'ALL' && item.owner_role !== ownerFilter) return false;
+      if (q) {
+        const hay = `${item.nama_produk} ${item.kategori} ${item.deskripsi}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (sortBy === 'price_asc') {
+      return [...list].sort(
+        (a, b) =>
+          parseDisplayPriceToNumber(a.harga_tampil) - parseDisplayPriceToNumber(b.harga_tampil),
+      );
+    }
+    if (sortBy === 'price_desc') {
+      return [...list].sort(
+        (a, b) =>
+          parseDisplayPriceToNumber(b.harga_tampil) - parseDisplayPriceToNumber(a.harga_tampil),
+      );
+    }
+    if (sortBy === 'name_asc') {
+      return [...list].sort((a, b) => a.nama_produk.localeCompare(b.nama_produk));
+    }
+    return list;
+  }, [products, selectedCategory, ownerFilter, searchQuery, sortBy]);
+
   return (
-    <div
-      className="min-h-screen transition-colors"
-      style={{ backgroundColor: canvasBg, color: textPrimary }}
-    >
-      {/* Top Bar Contract: [Brand wordmark] — [4 nav links] — [1 primary CTA] */}
-      <header
-        className="sticky top-0 z-30 border-b backdrop-blur-md"
-        style={{
-          backgroundColor: isDarkSurface
-            ? 'rgba(30, 41, 59, 0.92)'
-            : 'rgba(255, 255, 255, 0.92)',
-          borderColor: borderCol,
-        }}
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-8">
-          <a
-            href="#top"
-            className="font-display font-bold text-lg tracking-tight whitespace-nowrap shrink-0"
-            style={{ color: textPrimary }}
-          >
-            {brandName}
-          </a>
-
-          <nav
-            className="hidden md:flex items-center gap-6 text-sm font-medium"
-            style={{ color: textMuted }}
-            aria-label="Navigasi Etalase"
-          >
-            <a
-              href="#katalog"
-              className="hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Katalog
-            </a>
-            <a
-              href="#testimoni"
-              className="hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Testimoni
-            </a>
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className="hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Cek Akses
-            </button>
-            <button
-              type="button"
-              onClick={onSwitchToAdmin}
-              className="hover:underline underline-offset-4 whitespace-nowrap shrink-0"
-            >
-              Panel Admin
-            </button>
-          </nav>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            <a
-              href={waHref}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="px-4 py-2 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 transition-opacity hover:opacity-90"
-              style={{
-                backgroundColor: palette.primary,
-                color: palette.contrastText,
-                borderRadius: radiusPx,
-              }}
-            >
-              <MessageCircle className="w-3.5 h-3.5" />
-              <span>Hubungi Admin</span>
-            </a>
+    <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 space-y-8">
+      {/* Error State Banner */}
+      {hasGasUrl && errorMessage && (
+        <div className="rounded-2xl bg-[#FFE4E6] border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-sm font-extrabold text-slate-900">Gagal Memuat Data Etalase</h2>
+            <p className="text-xs font-medium text-slate-700">{errorMessage}</p>
           </div>
+          <button
+            type="button"
+            onClick={onRetryLoad}
+            className="neo-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900 shrink-0"
+          >
+            Coba Lagi
+          </button>
         </div>
-      </header>
+      )}
 
-      {/* Hero Section */}
-      <section id="top" className="max-w-6xl mx-auto px-4 sm:px-6 pt-12 pb-10">
+      {/* 1. SPLIT HERO BANNER (2 Columns Desktop, Stacked Mobile) */}
+      <section className="neo-card overflow-hidden">
         <div
-          className="border p-8 sm:p-12 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
-          style={{
-            backgroundColor: surfaceBg,
-            borderColor: borderCol,
-            borderRadius: radiusPx,
-          }}
-        >
-          <div className="lg:col-span-8 space-y-4">
-            <div className="text-xs font-medium" style={{ color: textMuted }}>
-              {brandName} · Katalog Produk Digital · /{activeTenant?.slug || 'demo'}
-            </div>
-            <h1 className="font-display font-extrabold text-3xl sm:text-4xl lg:text-5xl tracking-tight text-balance leading-[1.12]">
-              {tagline}
-            </h1>
-            <p
-              className="text-base leading-relaxed max-w-2xl"
-              style={{ color: textMuted }}
-            >
-              Dapatkan produk digital siap pakai, media interaktif, dan koleksi eksklusif dari{' '}
-              <span className="font-semibold" style={{ color: textPrimary }}>
-                {brandName}
-              </span>
-              . Pesan langsung via WhatsApp atau buka akses materi menggunakan token pembeli Anda.
-            </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href="#katalog"
-                className="px-5 py-2.5 text-sm font-semibold inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: palette.primary,
-                  color: palette.contrastText,
-                  borderRadius: radiusPx,
-                }}
-              >
-                <span>Jelajahi Katalog</span>
-                <ArrowRight className="w-4 h-4" />
-              </a>
-              <button
-                type="button"
-                onClick={() => setAccessModalOpen(true)}
-                className="px-5 py-2.5 text-sm font-semibold border inline-flex items-center gap-2 transition-colors"
-                style={{
-                  borderColor: borderCol,
-                  color: textPrimary,
-                  borderRadius: radiusPx,
-                }}
-              >
-                <KeyRound className="w-4 h-4" />
-                <span>Cek Token Akses</span>
-              </button>
-              <button
-                type="button"
-                onClick={onSwitchToAdmin}
-                className="md:hidden px-4 py-2.5 text-sm font-semibold border inline-flex items-center gap-2"
-                style={{
-                  borderColor: borderCol,
-                  color: textPrimary,
-                  borderRadius: radiusPx,
-                }}
-              >
-                <SlidersHorizontal className="w-4 h-4" />
-                <span>Admin</span>
-              </button>
-            </div>
-          </div>
-
-          <div
-            className="lg:col-span-4 border p-6 space-y-4"
-            style={{
-              backgroundColor: isDarkSurface ? '#0f172a' : palette.soft,
-              borderColor: borderCol,
-              borderRadius: radiusPx,
-            }}
-          >
-            <div className="text-xs font-semibold" style={{ color: textMuted }}>
-              Ringkasan Katalog Toko
-            </div>
-            <div className="grid grid-cols-2 gap-4 pt-1">
-              <div>
-                <div className="text-2xl font-bold font-display tabular-nums">
-                  {catalogItems.length}
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: textMuted }}>
-                  Produk Tersedia
-                </div>
-              </div>
-              <div>
-                <div className="text-2xl font-bold font-display tabular-nums">
-                  {categories.length - 1}
-                </div>
-                <div className="text-xs mt-0.5" style={{ color: textMuted }}>
-                  Kategori Aktif
-                </div>
-              </div>
-            </div>
-            <div className="pt-3 border-t text-xs flex items-center gap-2" style={{ borderColor: borderCol, color: textMuted }}>
-              <ShieldCheck className="w-4 h-4 shrink-0" style={{ color: palette.primary }} />
-              <span>Pengiriman tautan Google Drive langsung setelah konfirmasi</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Catalog Section */}
-      <section id="katalog" className="max-w-6xl mx-auto px-4 sm:px-6 py-8 space-y-6">
-        <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-          <div>
-            <h2 className="text-2xl font-bold font-display">Katalog Produk Digital</h2>
-            <p className="text-sm mt-1" style={{ color: textMuted }}>
-              Pilih produk satuan untuk pemesanan cepat atau pratinjau detail akses.
-            </p>
-          </div>
-
-          <div className="relative w-full md:w-72">
-            <Search
-              className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none"
-              style={{ color: textMuted }}
-            />
-            <input
-              type="search"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari nama atau kategori..."
-              className="w-full pl-9 pr-3.5 py-2 text-sm border focus:outline-none"
-              style={{
-                backgroundColor: surfaceBg,
-                borderColor: borderCol,
-                color: textPrimary,
-                borderRadius: radiusPx,
-              }}
-            />
-          </div>
-        </div>
-
-        {/* Category Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-2">
-          {categories.map((cat) => {
-            const active = selectedCategory === cat;
-            return (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className="px-3.5 py-1.5 text-xs font-semibold border transition-colors whitespace-nowrap"
-                style={{
-                  backgroundColor: active ? palette.primary : surfaceBg,
-                  color: active ? palette.contrastText : textMuted,
-                  borderColor: active ? palette.primary : borderCol,
-                  borderRadius: radiusPx,
-                }}
-              >
-                {cat}
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Product Grid */}
-        {filteredCatalog.length === 0 ? (
-          <div
-            className="border p-12 text-center text-sm"
-            style={{
-              backgroundColor: surfaceBg,
-              borderColor: borderCol,
-              color: textMuted,
-              borderRadius: radiusPx,
-            }}
-          >
-            Tidak ada produk yang cocok dengan filter pencarian Anda.
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {filteredCatalog.map((item) => (
-              <article
-                key={`${item.source}-${item.id}`}
-                className="border p-5 flex flex-col justify-between gap-5 transition-transform duration-150 hover:-translate-y-0.5"
-                style={{
-                  backgroundColor: surfaceBg,
-                  borderColor: borderCol,
-                  borderRadius: radiusPx,
-                }}
-              >
-                <div className="space-y-4">
-                  <div className="text-xs font-medium" style={{ color: textMuted }}>
-                    {item.kategori} · {item.id}
-                  </div>
-                  <div className="flex items-start gap-3.5">
-                    <ProductIcon
-                      src={item.ikon_url}
-                      alt={item.nama_produk}
-                      sizeClass="w-12 h-12"
-                      accentColor={palette.primary}
-                    />
-                    <h3 className="font-display font-bold text-base leading-snug">
-                      {item.nama_produk}
-                    </h3>
-                  </div>
-                </div>
-
-                <div
-                  className="pt-4 border-t flex items-center justify-between gap-3"
-                  style={{ borderColor: borderCol }}
-                >
-                  <div className="text-sm font-bold tabular-nums">{item.hargaLabel}</div>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedProduct(item)}
-                    className="px-3.5 py-2 text-xs font-semibold transition-opacity hover:opacity-90 whitespace-nowrap shrink-0"
-                    style={{
-                      backgroundColor: palette.primary,
-                      color: palette.contrastText,
-                      borderRadius: radiusPx,
-                    }}
-                  >
-                    Pesan Produk
-                  </button>
-                </div>
-              </article>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Testimonials Section (Claim-to-Proof Adjacency) */}
-      <section id="testimoni" className="max-w-6xl mx-auto px-4 sm:px-6 py-10 space-y-5">
-        <div>
-          <h2 className="text-2xl font-bold font-display">Testimoni Pembeli</h2>
-          <p className="text-sm mt-1" style={{ color: textMuted }}>
-            Ulasan pelanggan yang telah menggunakan aset digital dari {brandName}.
-          </p>
-        </div>
-
-        {tenantTestimonials.length === 0 ? (
-          <div
-            className="border p-8 text-sm"
-            style={{
-              backgroundColor: surfaceBg,
-              borderColor: borderCol,
-              color: textMuted,
-              borderRadius: radiusPx,
-            }}
-          >
-            Belum ada testimoni yang dipublikasikan untuk toko ini. Admin dapat menambahkannya di menu{' '}
-            <button
-              type="button"
-              onClick={onSwitchToAdmin}
-              className="font-semibold underline"
-              style={{ color: textPrimary }}
-            >
-              Panel Admin → Testimoni
-            </button>
-            .
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {tenantTestimonials.map((t) => (
-              <blockquote
-                key={t.testi_id}
-                className="border p-6 flex flex-col justify-between gap-4"
-                style={{
-                  backgroundColor: surfaceBg,
-                  borderColor: borderCol,
-                  borderRadius: radiusPx,
-                }}
-              >
-                <p className="text-sm leading-relaxed">“{t.isi_testimoni}”</p>
-                <footer className="text-xs flex items-center justify-between pt-3 border-t" style={{ borderColor: borderCol, color: textMuted }}>
-                  <span className="font-semibold" style={{ color: textPrimary }}>
-                    {t.nama_pembeli}
-                  </span>
-                  <span className="font-mono tabular-nums">{t.tanggal || '-'}</span>
-                </footer>
-              </blockquote>
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Footer */}
-      <footer
-        className="border-t mt-8"
-        style={{ borderColor: borderCol, backgroundColor: surfaceBg }}
-      >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs" style={{ color: textMuted }}>
-          <div>
-            © {new Date().getFullYear()} {brandName} · {tagline}
-          </div>
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setAccessModalOpen(true)}
-              className="hover:underline"
-            >
-              Cek Token Akses
-            </button>
-            <button
-              type="button"
-              onClick={onSwitchToAdmin}
-              className="hover:underline"
-            >
-              Masuk Panel Admin
-            </button>
-          </div>
-        </div>
-      </footer>
-
-      {/* Order / Product Detail Modal */}
-      {selectedProduct && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md bg-white text-slate-900 border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <ProductIcon
-                  src={selectedProduct.ikon_url}
-                  alt={selectedProduct.nama_produk}
-                  accentColor={palette.primary}
-                />
-                <div>
-                  <div className="text-xs text-slate-500">
-                    {selectedProduct.kategori} · {selectedProduct.id}
-                  </div>
-                  <h3 className="text-base font-bold font-display text-slate-900">
-                    {selectedProduct.nama_produk}
-                  </h3>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedProduct(null)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                aria-label="Tutup modal produk"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 flex items-center justify-between text-sm">
-              <span className="text-slate-600">Harga / Paket</span>
-              <span className="font-bold text-slate-900 tabular-nums">
-                {selectedProduct.hargaLabel}
-              </span>
-            </div>
+          className="h-3 w-full border-b-2 border-slate-900"
+          style={{backgroundColor: 'var(--primary-color)'}}
+        />
+        <div className="p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          {/* Left Column */}
+          <div className="lg:col-span-7 space-y-5">
+            <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#FACC15] border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-xs font-extrabold text-slate-900">
+              <Sparkles size={14} />
+              <span>100% Akses Instan &amp; Terkurasi</span>
+            </span>
 
             <div className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Nama Anda
-                </label>
-                <input
-                  type="text"
-                  value={buyerName}
-                  onChange={(e) => setBuyerName(e.target.value)}
-                  placeholder="Nama lengkap"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email untuk Pengiriman Akses
-                </label>
-                <input
-                  type="email"
-                  value={buyerEmail}
-                  onChange={(e) => setBuyerEmail(e.target.value)}
-                  placeholder="nama@email.com"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
-                />
-              </div>
+              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-slate-900 leading-[1.1] text-balance">
+                {design.nama_toko || 'Etalase Digital'}
+              </h1>
+              <p className="text-base sm:text-lg text-slate-600 leading-relaxed max-w-xl">
+                {design.tagline ||
+                  'Solusi produk digital pilihan yang praktis, terkurasi, dan langsung diproses oleh admin toko.'}
+              </p>
             </div>
 
-            <div className="flex items-center justify-end gap-2.5 pt-2">
-              <button
-                type="button"
-                onClick={() => setSelectedProduct(null)}
-                className="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Tutup
-              </button>
+            <div className="flex flex-wrap items-center gap-3 pt-1">
+              {waCatalogUrl ? (
+                <a
+                  href={waCatalogUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="neo-btn inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-extrabold"
+                  style={{
+                    backgroundColor: 'var(--accent-color)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <MessageCircle size={18} />
+                  <span>Hubungi Admin via WA</span>
+                </a>
+              ) : (
+                <a
+                  href="#katalog-produk"
+                  className="neo-btn inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-extrabold"
+                  style={{
+                    backgroundColor: 'var(--accent-color)',
+                    color: 'var(--accent-contrast)',
+                  }}
+                >
+                  <MessageCircle size={18} />
+                  <span>Hubungi Admin via WA</span>
+                </a>
+              )}
+
               <a
-                href={formatWaHref(
-                  activeTenant?.wa_number,
-                  `Halo ${brandName}, saya ingin memesan produk:\n- Produk: ${selectedProduct.nama_produk} (${selectedProduct.id})\n- Nama: ${buyerName || '-'}\n- Email: ${buyerEmail || '-'}`
-                )}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="px-5 py-2.5 text-xs font-semibold rounded-xl inline-flex items-center gap-2 transition-opacity hover:opacity-90"
-                style={{
-                  backgroundColor: palette.primary,
-                  color: palette.contrastText,
-                }}
+                href="#katalog-produk"
+                className="neo-btn inline-flex items-center gap-2 px-5 py-3 rounded-xl text-sm font-extrabold bg-white text-slate-900"
               >
-                <MessageCircle className="w-4 h-4" />
-                <span>Pesan via WhatsApp</span>
+                <span>Jelajahi Katalog</span>
+                <ArrowDown size={16} />
               </a>
             </div>
           </div>
-        </div>
-      )}
 
-      {/* Buyer Access Token Verification Modal */}
-      {accessModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 backdrop-blur-xs p-4"
-          role="dialog"
-          aria-modal="true"
-        >
-          <div className="w-full max-w-md bg-white text-slate-900 border border-slate-200 rounded-2xl p-6 space-y-5 shadow-xl">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-bold font-display">
-                  Cek Akses Produk Pembeli
-                </h3>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  Masukkan token akses dari admin untuk membuka tautan produk.
-                </p>
+          {/* Right Column: Background Preview Card OR Lively Summary Card */}
+          <div className="lg:col-span-5">
+            {bgUrl ? (
+              <div className="rounded-2xl border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] overflow-hidden bg-[#F8FAFC]">
+                <div className="relative aspect-[16/10] w-full">
+                  <img
+                    src={bgUrl}
+                    alt={design.nama_toko}
+                    referrerPolicy="no-referrer"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-3.5 bg-white border-t-2 border-slate-900 flex items-center justify-between gap-3">
+                  <span className="text-xs font-extrabold text-slate-900 truncate">
+                    {design.nama_toko}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#38BDF8] border-2 border-slate-900 text-[11px] font-extrabold font-mono-tabular text-slate-900 shrink-0">
+                    {products.length} Produk
+                  </span>
+                </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setAccessModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100"
-                aria-label="Tutup modal cek akses"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleVerifyAccess} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Token Akses
-                </label>
-                <input
-                  type="text"
-                  value={tokenInput}
-                  onChange={(e) => setTokenInput(e.target.value)}
-                  placeholder="Contoh: LB-9X4K2P"
-                  required
-                  className="w-full px-3 py-2 text-sm font-mono border border-slate-300 rounded-xl"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email Pembeli (opsional)
-                </label>
-                <input
-                  type="email"
-                  value={emailLookupInput}
-                  onChange={(e) => setEmailLookupInput(e.target.value)}
-                  placeholder="email@pembeli.com"
-                  className="w-full px-3 py-2 text-sm border border-slate-300 rounded-xl"
-                />
-              </div>
-              <button
-                type="submit"
-                className="w-full py-2.5 text-xs font-semibold rounded-xl transition-opacity hover:opacity-90"
+            ) : (
+              <div
+                className="rounded-2xl border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] p-6 space-y-5"
                 style={{
-                  backgroundColor: palette.primary,
-                  color: palette.contrastText,
+                  backgroundColor: 'var(--primary-color)',
+                  color: 'var(--primary-contrast)',
                 }}
               >
-                Verifikasi & Buka Akses
-              </button>
-            </form>
-
-            {lookupError && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800">
-                {lookupError}
-              </div>
-            )}
-
-            {verifiedRecord && (
-              <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 space-y-2.5">
-                <div className="text-xs font-semibold text-emerald-900">
-                  Akses Terverifikasi ({verifiedRecord.buyer.trx_id})
+                <div className="flex items-center justify-between gap-3">
+                  <span className="px-3 py-1 rounded-full bg-white border-2 border-slate-900 text-[11px] font-extrabold text-slate-900 font-mono-tabular">
+                    ?toko={design.slug_toko}
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-[#84CC16] border-2 border-slate-900 text-[11px] font-extrabold text-slate-900">
+                    Etalase Aktif
+                  </span>
                 </div>
-                <div className="text-sm font-bold text-slate-900">
-                  {verifiedRecord.productName}
-                </div>
-                {verifiedRecord.productUrl ? (
-                  <a
-                    href={verifiedRecord.productUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-emerald-700 text-white hover:bg-emerald-800"
-                  >
-                    <span>Buka Link Produk</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                ) : (
-                  <div className="text-xs text-emerald-800">
-                    Link produk belum diatur untuk item ini.
+
+                <div className="grid grid-cols-2 gap-3.5">
+                  <div className="rounded-xl bg-white border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] p-4 text-slate-900">
+                    <div className="w-9 h-9 rounded-lg bg-[#38BDF8] border-2 border-slate-900 flex items-center justify-center mb-2.5">
+                      <Package size={18} />
+                    </div>
+                    <div className="text-2xl font-extrabold font-mono-tabular">
+                      {products.length}
+                    </div>
+                    <div className="text-xs font-bold text-slate-600">Produk Tersedia</div>
                   </div>
-                )}
+
+                  <div className="rounded-xl bg-white border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] p-4 text-slate-900">
+                    <div className="w-9 h-9 rounded-lg bg-[#FACC15] border-2 border-slate-900 flex items-center justify-center mb-2.5">
+                      <Layers size={18} />
+                    </div>
+                    <div className="text-2xl font-extrabold font-mono-tabular">
+                      {categories.length}
+                    </div>
+                    <div className="text-xs font-bold text-slate-600">Kategori Pilihan</div>
+                  </div>
+                </div>
               </div>
             )}
           </div>
         </div>
-      )}
+      </section>
+
+      {/* 2. INTEGRATED SEARCH & HORIZONTAL CATEGORY FILTER BAR */}
+      <section id="katalog-produk" className="space-y-4">
+        <div className="neo-card p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3">
+            {/* Wide Search Input */}
+            <div className="relative flex-1">
+              <Search
+                size={18}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => onSearchChange(e.target.value)}
+                placeholder="Cari nama produk, kategori, atau deskripsi..."
+                className="w-full h-11 pl-11 pr-4 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+              />
+            </div>
+
+            <div className="flex flex-wrap sm:flex-nowrap items-center gap-2.5 shrink-0">
+              <select
+                value={ownerFilter}
+                onChange={(e) =>
+                  setOwnerFilter(e.target.value as 'ALL' | 'SUPER_ADMIN' | 'RESELLER')
+                }
+                aria-label="Filter sumber produk"
+                className="h-11 px-3.5 rounded-xl bg-white border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
+              >
+                <option value="ALL">Sumber: Semua</option>
+                <option value="SUPER_ADMIN">Produk Pusat</option>
+                <option value="RESELLER">Produk Toko</option>
+              </select>
+
+              <select
+                value={sortBy}
+                onChange={(e) =>
+                  setSortBy(
+                    e.target.value as 'default' | 'price_asc' | 'price_desc' | 'name_asc',
+                  )
+                }
+                aria-label="Urutkan produk"
+                className="h-11 px-3.5 rounded-xl bg-white border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
+              >
+                <option value="default">Urutan Default</option>
+                <option value="price_asc">Harga Terendah</option>
+                <option value="price_desc">Harga Tertinggi</option>
+                <option value="name_asc">Nama A - Z</option>
+              </select>
+            </div>
+          </div>
+
+          {/* Horizontal Category Filter Row with Small Category Icons */}
+          <div className="flex items-center gap-2.5 overflow-x-auto pb-1">
+            <button
+              type="button"
+              onClick={() => onSelectCategory('ALL')}
+              className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 border-slate-900 text-xs font-extrabold whitespace-nowrap shrink-0 transition-all ${
+                selectedCategory === 'ALL'
+                  ? 'shadow-[3px_3px_0px_#0f172a] -translate-y-0.5'
+                  : 'bg-[#FFFDF7] text-slate-800 hover:bg-slate-100'
+              }`}
+              style={
+                selectedCategory === 'ALL'
+                  ? {
+                      backgroundColor: 'var(--accent-color)',
+                      color: 'var(--accent-contrast)',
+                    }
+                  : undefined
+              }
+            >
+              <Layers size={14} />
+              <span>Semua ({products.length})</span>
+            </button>
+
+            {categories.map((cat) => {
+              const isActive = selectedCategory === cat.nama_kategori;
+              const catImg = sanitizeHttpUrl(cat.ikon_kategori);
+              return (
+                <button
+                  key={cat.cat_id}
+                  type="button"
+                  onClick={() => onSelectCategory(isActive ? 'ALL' : cat.nama_kategori)}
+                  className={`inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border-2 border-slate-900 text-xs font-extrabold whitespace-nowrap shrink-0 transition-all ${
+                    isActive
+                      ? 'shadow-[3px_3px_0px_#0f172a] -translate-y-0.5'
+                      : 'bg-[#FFFDF7] text-slate-800 hover:bg-slate-100'
+                  }`}
+                  style={
+                    isActive
+                      ? {
+                          backgroundColor: 'var(--accent-color)',
+                          color: 'var(--accent-contrast)',
+                        }
+                      : undefined
+                  }
+                >
+                  {catImg ? (
+                    <img
+                      src={catImg}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-4 h-4 rounded object-cover border border-slate-900/40 shrink-0"
+                    />
+                  ) : (
+                    <Tag size={14} className="shrink-0" />
+                  )}
+                  <span>{cat.nama_kategori}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. PROPORTIONAL PRODUCT GRID */}
+        {isLoading ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {Array.from({length: 8}).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-80 rounded-2xl bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] animate-pulse"
+              />
+            ))}
+          </div>
+        ) : filteredProducts.length > 0 ? (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+            {filteredProducts.map((product) => {
+              const formattedPrice = formatHargaRupiah(product.harga_tampil);
+              const directWa = buildWhatsAppOrderUrl(
+                design.no_whatsapp,
+                `Halo ${design.nama_toko}, saya ingin memesan produk: ${product.nama_produk} (${formattedPrice}).`,
+              );
+
+              return (
+                <article
+                  key={product.prod_id}
+                  className="bg-white rounded-2xl border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] hover:-translate-y-1 transition-all duration-200 flex flex-col justify-between overflow-hidden"
+                >
+                  {/* 1. Top Image / Icon Area */}
+                  <div>
+                    <button
+                      type="button"
+                      onClick={() => setActiveProduct(product)}
+                      className="relative aspect-[16/10] w-full bg-[#F8FAFC] border-b-2 border-slate-900 overflow-hidden block text-left group focus-visible:outline-none"
+                    >
+                      <SafeImage
+                        src={product.gambar_url}
+                        alt={product.nama_produk}
+                        fallbackLabel={product.nama_produk}
+                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                        iconSize={32}
+                      />
+                      <span className="absolute left-3 top-3 px-2.5 py-1 rounded-lg bg-[#FACC15] border-2 border-slate-900 text-[11px] font-extrabold text-slate-900 shadow-[2px_2px_0px_#0f172a] max-w-[75%] truncate">
+                        {product.kategori}
+                      </span>
+                    </button>
+
+                    {/* 2. Middle Content Area */}
+                    <div className="p-4 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => setActiveProduct(product)}
+                        className="text-left w-full focus-visible:outline-none"
+                      >
+                        <h3 className="text-base font-extrabold tracking-tight text-slate-900 leading-snug line-clamp-2 hover:underline">
+                          {product.nama_produk}
+                        </h3>
+                      </button>
+                      <p className="text-xs text-slate-600 leading-relaxed line-clamp-2">
+                        {product.deskripsi ||
+                          'Produk digital siap pakai dengan pengiriman instan via WhatsApp admin.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* 3. Footer Area separated by thin line */}
+                  <div className="px-4 py-3 border-t border-slate-200 bg-[#FFFDF7] flex items-center justify-between gap-2">
+                    <span className="px-2.5 py-1 rounded-lg bg-white border-2 border-slate-900 text-xs font-extrabold font-mono-tabular text-slate-900 truncate">
+                      {formattedPrice}
+                    </span>
+
+                    {directWa ? (
+                      <a
+                        href={directWa}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="neo-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0"
+                        style={{
+                          backgroundColor: 'var(--accent-color)',
+                          color: 'var(--accent-contrast)',
+                        }}
+                      >
+                        <MessageCircle size={14} />
+                        <span>Order WA</span>
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveProduct(product)}
+                        className="neo-btn inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold shrink-0"
+                        style={{
+                          backgroundColor: 'var(--accent-color)',
+                          color: 'var(--accent-contrast)',
+                        }}
+                      >
+                        <MessageCircle size={14} />
+                        <span>Order WA</span>
+                      </button>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="neo-card py-14 px-6 text-center space-y-3">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-[#FACC15] border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] flex items-center justify-center">
+              <PackageOpen size={26} className="text-slate-900" />
+            </div>
+            <h3 className="text-lg font-extrabold text-slate-900">
+              {hasGasUrl ? 'Tidak ada produk ditemukan' : 'Katalog Sedang Disiapkan'}
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-600 max-w-md mx-auto leading-relaxed">
+              {hasGasUrl
+                ? 'Coba ubah kata kunci pencarian atau pilih kategori lain untuk melihat produk yang tersedia.'
+                : 'Belum ada data produk yang dimuat. Silakan hubungi pengelola toko atau login sebagai Super Admin.'}
+            </p>
+            {hasGasUrl && (selectedCategory !== 'ALL' || searchQuery || ownerFilter !== 'ALL') && (
+              <button
+                type="button"
+                onClick={() => {
+                  onSelectCategory('ALL');
+                  onSearchChange('');
+                  setOwnerFilter('ALL');
+                }}
+                className="neo-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900"
+              >
+                Reset Pencarian &amp; Filter
+              </button>
+            )}
+          </div>
+        )}
+      </section>
+
+      <ProductDetailModal
+        product={activeProduct}
+        design={design}
+        onClose={() => setActiveProduct(null)}
+      />
     </div>
   );
 };

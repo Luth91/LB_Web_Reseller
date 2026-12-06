@@ -1,385 +1,154 @@
-import React, { useState } from 'react';
-import {
-  ArrowLeft,
-  Eye,
-  EyeOff,
-  KeyRound,
-  Lock,
-  Settings,
-  ShieldCheck,
-  Store,
-} from 'lucide-react';
-import {
-  claimSuperAdminAccount,
-  loginSuperAdmin,
-  loginTenantAdmin,
-} from '../services/authService';
-import { AuthSession, ResellerDatabase } from '../types/reseller';
+import React, {useState} from 'react';
+import {AlertCircle, ArrowLeft, KeyRound, Loader2, Lock, Mail} from 'lucide-react';
+import type {AuthCredentials, AuthUser} from '../types/store';
+import {loginUser} from '../services/gasApi';
 
 interface LoginViewProps {
-  apiUrl: string;
-  useDemoMode: boolean;
-  superAdminConfigured: boolean;
-  demoDb: ResellerDatabase;
-  onLoginSuccess: (session: AuthSession) => void;
-  onSuperAdminClaimed: () => void;
-  onOpenStorefront: () => void;
-  onOpenApiSettings: () => void;
+  hasGasUrl: boolean;
+  onLoginSuccess: (user: AuthUser, credentials: AuthCredentials) => void;
+  onBackToStorefront: () => void;
 }
 
 export const LoginView: React.FC<LoginViewProps> = ({
-  apiUrl,
-  useDemoMode,
-  superAdminConfigured,
-  demoDb,
+  hasGasUrl,
   onLoginSuccess,
-  onSuperAdminClaimed,
-  onOpenStorefront,
-  onOpenApiSettings,
+  onBackToStorefront,
 }) => {
-  const [roleTab, setRoleTab] = useState<'tenant_admin' | 'super_admin'>('tenant_admin');
+  const [email, setEmail] = useState('');
+  const [pin, setPin] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // State Login Admin Toko
-  const [identifier, setIdentifier] = useState('');
-  const [tenantPassword, setTenantPassword] = useState('');
-  const [showTenantPass, setShowTenantPass] = useState(false);
-
-  // State Login / Aktivasi Super Admin
-  const [superEmail, setSuperEmail] = useState('');
-  const [superPassword, setSuperPassword] = useState('');
-  const [superConfirmPassword, setSuperConfirmPassword] = useState('');
-  const [showSuperPass, setShowSuperPass] = useState(false);
-
-  const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState('');
-
-  const handleTenantSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setErrorMsg('');
-    setSubmitting(true);
-    const res = await loginTenantAdmin({
-      apiUrl,
-      useDemoMode,
-      identifier,
-      password: tenantPassword,
-      demoDb,
-    });
-    setSubmitting(false);
-    if (!res.ok || !res.session) {
-      setErrorMsg(res.error || 'Gagal masuk sebagai Admin Toko.');
+    setErrorMsg(null);
+
+    if (!hasGasUrl) {
+      setErrorMsg('Server belum terhubung. Silakan hubungi Super Admin untuk konfigurasi server.');
       return;
     }
-    onLoginSuccess(res.session);
-  };
 
-  const handleSuperSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setErrorMsg('');
+    if (!email.trim() || !pin.trim()) {
+      setErrorMsg('Email dan Password/PIN wajib diisi.');
+      return;
+    }
 
-    if (!superAdminConfigured) {
-      if (superPassword !== superConfirmPassword) {
-        setErrorMsg('Konfirmasi password tidak cocok.');
-        return;
+    setIsSubmitting(true);
+    try {
+      const credentials: AuthCredentials = {email: email.trim(), pin: pin.trim()};
+      const res = await loginUser(credentials);
+      if (!res.user) {
+        throw new Error('Data akun tidak ditemukan dalam respons server.');
       }
-      setSubmitting(true);
-      const res = await claimSuperAdminAccount({
-        apiUrl,
-        useDemoMode,
-        email: superEmail,
-        password: superPassword,
-      });
-      setSubmitting(false);
-      if (!res.ok || !res.session) {
-        setErrorMsg(res.error || 'Gagal mengaktivasi Super Admin.');
-        return;
-      }
-      onSuperAdminClaimed();
-      onLoginSuccess(res.session);
-      return;
+      onLoginSuccess(res.user, credentials);
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : 'Gagal masuk.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setSubmitting(true);
-    const res = await loginSuperAdmin({
-      apiUrl,
-      useDemoMode,
-      email: superEmail,
-      password: superPassword,
-    });
-    setSubmitting(false);
-    if (!res.ok || !res.session) {
-      setErrorMsg(res.error || 'Email atau password Super Admin salah.');
-      return;
-    }
-    onLoginSuccess(res.session);
   };
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900 flex flex-col">
-      {/* Top Bar */}
-      <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-8 flex items-center justify-between gap-4">
-        <span className="font-display font-bold text-base tracking-tight text-slate-900 whitespace-nowrap">
-          LB_Web_Reseller
-        </span>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={onOpenApiSettings}
-            className="px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span>Pengaturan API</span>
-          </button>
-          <button
-            type="button"
-            onClick={onOpenStorefront}
-            className="px-3.5 py-2 text-xs font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 inline-flex items-center gap-1.5 whitespace-nowrap"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Lihat Etalase</span>
-          </button>
-        </div>
-      </header>
+    <div className="min-h-[calc(100vh-5rem)] flex items-center justify-center p-4 sm:p-6">
+      <div className="w-full max-w-md rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 sm:p-8 space-y-6">
+        <button
+          type="button"
+          onClick={onBackToStorefront}
+          className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-600 hover:text-slate-900 transition-colors"
+        >
+          <ArrowLeft size={14} />
+          <span>Kembali ke Etalase</span>
+        </button>
 
-      {/* Main Auth Container */}
-      <main className="flex-1 flex items-center justify-center p-4 sm:p-8">
-        <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl p-6 sm:p-8 space-y-6">
+        <div className="space-y-2">
+          <div
+            className="w-12 h-12 rounded-xl border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] flex items-center justify-center mb-3"
+            style={{backgroundColor: 'var(--accent-color)', color: 'var(--accent-contrast)'}}
+          >
+            <Lock size={22} />
+          </div>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">Login</h1>
+          <p className="text-xs text-slate-600 leading-relaxed">
+            Masuk menggunakan Email dan PIN yang terdaftar untuk mengelola etalase dan produk toko Anda.
+          </p>
+        </div>
+
+        {!hasGasUrl && (
+          <div className="rounded-xl bg-[#FEF9C3] border-2 border-slate-900 p-3.5 text-xs font-semibold text-slate-900 flex items-start gap-2.5">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-slate-900" />
+            <span>Server belum terhubung. Silakan hubungi Super Admin untuk konfigurasi server.</span>
+          </div>
+        )}
+
+        {errorMsg && (
+          <div className="rounded-xl bg-[#FFE4E6] border-2 border-slate-900 p-3.5 text-xs font-semibold text-slate-900 flex items-start gap-2.5">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-rose-600" />
+            <span>{errorMsg}</span>
+          </div>
+        )}
+
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <div className="text-xs font-medium text-slate-500">
-              Portal Manajemen · {useDemoMode ? 'Mode Demo Lokal' : 'Google Sheets Live'}
+            <label htmlFor="login-email" className="block text-xs font-bold text-slate-800">
+              Email Akun
+            </label>
+            <div className="relative">
+              <Mail
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@domain.com"
+                className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+              />
             </div>
-            <h1 className="text-2xl font-bold font-display text-slate-900">
-              Masuk ke Panel Pengelola
-            </h1>
-            <p className="text-sm text-slate-600">
-              Pilih peran akun Anda untuk mengelola etalase reseller atau platform utama.
-            </p>
           </div>
 
-          {/* Segmented Role Selector */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 bg-slate-100 rounded-xl">
-            <button
-              type="button"
-              onClick={() => {
-                setRoleTab('tenant_admin');
-                setErrorMsg('');
-              }}
-              className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
-                roleTab === 'tenant_admin'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <Store className="w-3.5 h-3.5" />
-              <span>Admin Toko</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setRoleTab('super_admin');
-                setErrorMsg('');
-              }}
-              className={`py-2 px-3 text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 ${
-                roleTab === 'super_admin'
-                  ? 'bg-white text-slate-900 shadow-xs'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>Super Admin</span>
-            </button>
+          <div className="space-y-1.5">
+            <label htmlFor="login-pin" className="block text-xs font-bold text-slate-800">
+              Password / PIN
+            </label>
+            <div className="relative">
+              <KeyRound
+                size={16}
+                className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+              />
+              <input
+                id="login-pin"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={pin}
+                onChange={(e) => setPin(e.target.value)}
+                placeholder="Masukkan PIN atau password"
+                className="w-full h-11 pl-10 pr-3.5 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-sm font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+              />
+            </div>
           </div>
 
-          {errorMsg && (
-            <div
-              role="alert"
-              className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-xs font-medium text-rose-800 leading-relaxed"
-            >
-              {errorMsg}
-            </div>
-          )}
-
-          {roleTab === 'tenant_admin' ? (
-            <form onSubmit={handleTenantSubmit} className="space-y-4">
-              <div>
-                <label
-                  htmlFor="tenant-identifier"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Slug Toko atau Email Pemilik
-                </label>
-                <input
-                  id="tenant-identifier"
-                  type="text"
-                  value={identifier}
-                  onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="contoh: demo atau emailanda@gmail.com"
-                  required
-                  autoComplete="username"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="tenant-password"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Password / PIN Akses Toko
-                </label>
-                <div className="relative">
-                  <input
-                    id="tenant-password"
-                    type={showTenantPass ? 'text' : 'password'}
-                    value={tenantPassword}
-                    onChange={(e) => setTenantPassword(e.target.value)}
-                    placeholder="Masukkan password atau PIN akses"
-                    required
-                    autoComplete="current-password"
-                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowTenantPass((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
-                    aria-label={showTenantPass ? 'Sembunyikan password' : 'Lihat password'}
-                  >
-                    {showTenantPass ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2"
-              >
-                <Lock className="w-4 h-4" />
-                <span>{submitting ? 'Memverifikasi...' : 'Masuk Sebagai Admin Toko'}</span>
-              </button>
-
-              {useDemoMode && demoDb.Tenants.length > 0 && (
-                <p className="text-xs text-slate-500 pt-2 border-t border-slate-100 leading-relaxed">
-                  Pada Mode Demo Lokal, akun awal tersedia untuk slug{' '}
-                  <span className="font-mono font-semibold text-slate-700">
-                    {demoDb.Tenants[0].slug}
-                  </span>{' '}
-                  (PIN awal kontrak:{' '}
-                  <span className="font-mono font-semibold text-slate-700">123456</span>).
-                  Anda dapat mengubah password setelah masuk atau membuat toko baru dari panel Super Admin.
-                </p>
-              )}
-            </form>
-          ) : (
-            <form onSubmit={handleSuperSubmit} className="space-y-4">
-              {!superAdminConfigured && (
-                <div className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
-                  <div className="font-semibold flex items-center gap-1.5">
-                    <KeyRound className="w-3.5 h-3.5" />
-                    Aktivasi Super Admin Pertama Kali
-                  </div>
-                  <p className="mt-1">
-                    Belum ada kredensial Super Admin yang terdaftar. Buat email dan password Super Admin Anda sekarang untuk mulai membuat akun Admin Toko.
-                  </p>
-                </div>
-              )}
-
-              <div>
-                <label
-                  htmlFor="super-email"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  Email Super Admin
-                </label>
-                <input
-                  id="super-email"
-                  type="email"
-                  value={superEmail}
-                  onChange={(e) => setSuperEmail(e.target.value)}
-                  placeholder="superadmin@domain.com"
-                  required
-                  autoComplete="email"
-                  className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="super-password"
-                  className="block text-xs font-semibold text-slate-700 mb-1.5"
-                >
-                  {superAdminConfigured ? 'Password Super Admin' : 'Buat Password Baru (min. 6 karakter)'}
-                </label>
-                <div className="relative">
-                  <input
-                    id="super-password"
-                    type={showSuperPass ? 'text' : 'password'}
-                    value={superPassword}
-                    onChange={(e) => setSuperPassword(e.target.value)}
-                    placeholder="Masukkan password"
-                    required
-                    minLength={6}
-                    autoComplete={superAdminConfigured ? 'current-password' : 'new-password'}
-                    className="w-full pl-3.5 pr-10 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowSuperPass((v) => !v)}
-                    className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1.5 text-slate-400 hover:text-slate-700"
-                    aria-label={showSuperPass ? 'Sembunyikan password' : 'Lihat password'}
-                  >
-                    {showSuperPass ? (
-                      <EyeOff className="w-4 h-4" />
-                    ) : (
-                      <Eye className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              {!superAdminConfigured && (
-                <div>
-                  <label
-                    htmlFor="super-confirm-password"
-                    className="block text-xs font-semibold text-slate-700 mb-1.5"
-                  >
-                    Konfirmasi Password
-                  </label>
-                  <input
-                    id="super-confirm-password"
-                    type={showSuperPass ? 'text' : 'password'}
-                    value={superConfirmPassword}
-                    onChange={(e) => setSuperConfirmPassword(e.target.value)}
-                    placeholder="Ulangi password baru"
-                    required
-                    minLength={6}
-                    autoComplete="new-password"
-                    className="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-slate-900/15"
-                  />
-                </div>
-              )}
-
-              <button
-                type="submit"
-                disabled={submitting}
-                className="w-full py-2.5 px-4 text-sm font-semibold rounded-xl bg-slate-900 text-white hover:bg-slate-800 disabled:opacity-60 transition-colors inline-flex items-center justify-center gap-2"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                <span>
-                  {submitting
-                    ? 'Memproses...'
-                    : superAdminConfigured
-                      ? 'Masuk Sebagai Super Admin'
-                      : 'Aktifkan & Masuk Super Admin'}
-                </span>
-              </button>
-            </form>
-          )}
-        </div>
-      </main>
+          <button
+            type="submit"
+            disabled={isSubmitting}
+            className="neo-btn w-full h-11 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2 disabled:opacity-60"
+            style={{backgroundColor: 'var(--accent-color)', color: 'var(--accent-contrast)'}}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 size={16} className="animate-spin" />
+                <span>Memverifikasi...</span>
+              </>
+            ) : (
+              <span>Login</span>
+            )}
+          </button>
+        </form>
+      </div>
     </div>
   );
 };
