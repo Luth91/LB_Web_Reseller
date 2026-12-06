@@ -23,15 +23,15 @@ export const SafeImage: React.FC<SafeImageProps> = ({
   if (!safeSrc || hasError) {
     return (
       <div
-        className={`flex flex-col items-center justify-center bg-gradient-to-br from-[#F8FAFC] via-[#F1F5F9] to-[#E2E8F0] text-slate-700 select-none ${className}`}
+        className={`flex flex-col items-center justify-center bg-gradient-to-br from-slate-100 via-slate-50 to-slate-100 text-slate-500 select-none ${className}`}
         role="img"
         aria-label={alt}
       >
-        <div className="w-11 h-11 rounded-xl bg-white border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] flex items-center justify-center mb-1.5">
-          <Package size={Math.max(16, iconSize - 6)} className="text-slate-900" />
+        <div className="w-12 h-12 rounded-2xl bg-white border border-slate-200/80 shadow-sm flex items-center justify-center mb-2">
+          <Package size={Math.max(18, iconSize - 4)} className="text-slate-400" />
         </div>
         {fallbackLabel ? (
-          <span className="px-3 text-center text-[11px] font-bold text-slate-700 line-clamp-2">
+          <span className="px-4 text-center text-xs font-medium text-slate-400 line-clamp-1">
             {fallbackLabel}
           </span>
         ) : null}

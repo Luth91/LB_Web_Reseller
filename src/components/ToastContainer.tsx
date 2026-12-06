@@ -21,33 +21,35 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({toasts, onDismiss
       aria-live="polite"
     >
       {toasts.map((toast) => {
-        const bgBadge =
+        const iconStyle =
           toast.type === 'success'
-            ? 'bg-[#84CC16]'
+            ? 'bg-emerald-50 text-emerald-600'
             : toast.type === 'error'
-              ? 'bg-[#FB7185]'
-              : 'bg-[#38BDF8]';
+              ? 'bg-rose-50 text-rose-600'
+              : 'bg-sky-50 text-sky-600';
 
         return (
           <div
             key={toast.id}
-            className="flex items-center gap-3 p-3.5 rounded-2xl bg-white border-2 border-slate-900 shadow-[4px_4px_0px_#0f172a] text-slate-900 animate-in fade-in slide-in-from-bottom-2 duration-200"
+            className="flex items-center gap-3 p-3.5 rounded-2xl bg-white/95 backdrop-blur-md border border-slate-200/80 shadow-lg text-slate-900"
           >
             <div
-              className={`w-8 h-8 rounded-xl border-2 border-slate-900 flex items-center justify-center shrink-0 ${bgBadge}`}
+              className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${iconStyle}`}
             >
-              {toast.type === 'success' && <CheckCircle2 size={16} className="text-slate-900" />}
-              {toast.type === 'error' && <AlertCircle size={16} className="text-slate-900" />}
-              {toast.type === 'info' && <Info size={16} className="text-slate-900" />}
+              {toast.type === 'success' && <CheckCircle2 size={17} />}
+              {toast.type === 'error' && <AlertCircle size={17} />}
+              {toast.type === 'info' && <Info size={17} />}
             </div>
-            <p className="text-xs font-bold leading-snug flex-1">{toast.message}</p>
+            <p className="text-xs font-semibold text-slate-700 leading-snug flex-1">
+              {toast.message}
+            </p>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-slate-100"
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
               aria-label="Tutup notifikasi"
             >
-              <X size={15} />
+              <X size={14} />
             </button>
           </div>
         );

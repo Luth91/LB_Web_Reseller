@@ -27,7 +27,7 @@ const DEFAULT_DESIGN: StoreDesign = {
   nama_toko: 'Etalase Digital',
   tagline: 'Platform Katalog Produk Digital Multi-Tenant White-Label',
   warna_utama: '#0F172A',
-  warna_aksen: '#84CC16',
+  warna_aksen: '#2563EB',
   logo_url: '',
   background_url: '',
   no_whatsapp: '',
@@ -115,7 +115,7 @@ export default function App() {
 
   // Sync dynamic white-label CSS variables & document title
   const primaryColor = sanitizeHexColor(design.warna_utama, '#0F172A');
-  const accentColor = sanitizeHexColor(design.warna_aksen, '#84CC16');
+  const accentColor = sanitizeHexColor(design.warna_aksen, '#2563EB');
   const primaryContrast = getContrastTextColor(primaryColor);
   const accentContrast = getContrastTextColor(accentColor);
 
@@ -169,7 +169,7 @@ export default function App() {
   return (
     <div
       style={rootStyle}
-      className="min-h-screen flex flex-col bg-dot-canvas text-slate-900"
+      className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900"
     >
       <TopHeader
         design={design}
@@ -200,8 +200,10 @@ export default function App() {
             isLoading={isLoading}
             errorMessage={errorMessage}
             hasGasUrl={hasGasUrl}
+            copiedLink={copiedLink}
             onSelectCategory={setSelectedCategory}
             onSearchChange={setSearchQuery}
+            onCopyStoreLink={handleCopyStoreLink}
             onRetryLoad={() => loadStorefront(activeSlug)}
           />
         )}
@@ -231,8 +233,8 @@ export default function App() {
         )}
       </main>
 
-      <footer className="border-t-2 border-slate-900 bg-white px-4 sm:px-6 py-4">
-        <div className="max-w-[1320px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-bold text-slate-600">
+      <footer className="border-t border-slate-200/80 bg-white/80 backdrop-blur-md px-4 sm:px-6 py-5">
+        <div className="max-w-[1320px] mx-auto flex flex-wrap items-center justify-between gap-3 text-xs font-medium text-slate-500">
           <span>
             © {new Date().getFullYear()} {design.nama_toko || 'Etalase Digital'} · Official Digital Store
           </span>
@@ -240,15 +242,15 @@ export default function App() {
             <button
               type="button"
               onClick={() => setCurrentView(authUser ? 'dashboard' : 'login')}
-              className="text-slate-800 hover:text-slate-900 underline"
+              className="text-slate-600 hover:text-slate-900 font-semibold transition-colors"
             >
-              {authUser ? 'Dashboard' : 'Login Pengelola'}
+              {authUser ? 'Dashboard' : 'Login'}
             </button>
             {authUser?.role === 'SUPER_ADMIN' && (
               <button
                 type="button"
                 onClick={() => setIsGasModalOpen(true)}
-                className="inline-flex items-center gap-1.5 text-slate-800 hover:text-slate-900 underline"
+                className="inline-flex items-center gap-1.5 text-slate-600 hover:text-slate-900 font-semibold transition-colors"
                 title="Konfigurasi Server GAS"
               >
                 <Settings size={13} />

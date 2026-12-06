@@ -37,23 +37,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm"
       role="dialog"
       aria-modal="true"
       aria-labelledby="product-modal-title"
     >
-      <div className="relative w-full max-w-2xl rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0f172a] overflow-hidden grid grid-cols-1 md:grid-cols-2">
+      <div className="relative w-full max-w-2xl rounded-3xl bg-white border border-slate-200/80 shadow-2xl overflow-hidden grid grid-cols-1 md:grid-cols-2">
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-3 top-3 z-10 w-9 h-9 rounded-xl bg-white border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-slate-900 hover:bg-slate-100 flex items-center justify-center transition-colors"
+          className="absolute right-4 top-4 z-10 w-9 h-9 rounded-full bg-white/90 backdrop-blur border border-slate-200/80 shadow-sm text-slate-600 hover:text-slate-900 hover:bg-white flex items-center justify-center transition-colors"
           aria-label="Tutup detail produk"
         >
-          <X size={18} />
+          <X size={17} />
         </button>
 
         {/* Left: Product Artwork */}
-        <div className="relative aspect-[16/10] md:aspect-auto md:min-h-[380px] bg-[#F8FAFC] border-b-2 md:border-b-0 md:border-r-2 border-slate-900 flex items-center justify-center">
+        <div className="relative aspect-[16/10] md:aspect-auto md:min-h-[380px] bg-slate-50 overflow-hidden">
           <SafeImage
             src={product.gambar_url}
             alt={product.nama_produk}
@@ -61,18 +61,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             className="w-full h-full object-cover"
             iconSize={40}
           />
-          <span className="absolute left-3 top-3 px-2.5 py-1 rounded-lg bg-[#FACC15] border-2 border-slate-900 text-[11px] font-extrabold text-slate-900 shadow-[2px_2px_0px_#0f172a]">
-            {product.kategori}
-          </span>
         </div>
 
         {/* Right: Contiguous Purchase Module */}
-        <div className="p-6 flex flex-col justify-between gap-5 bg-white">
+        <div className="p-6 sm:p-7 flex flex-col justify-between gap-5 bg-white">
           <div className="space-y-3">
-            <div className="flex items-center gap-2 text-xs font-bold text-slate-500">
-              <span>{product.owner_role === 'SUPER_ADMIN' ? 'Produk Pusat' : 'Produk Toko'}</span>
+            <div className="flex items-center gap-2 text-xs font-medium text-slate-500">
+              <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-semibold">
+                {product.kategori}
+              </span>
               <span aria-hidden="true">·</span>
-              <span className="font-mono-tabular">{product.prod_id}</span>
+              <span>{product.owner_role === 'SUPER_ADMIN' ? 'Produk Pusat' : 'Produk Toko'}</span>
             </div>
 
             <h2
@@ -82,7 +81,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               {product.nama_produk}
             </h2>
 
-            <div className="inline-block px-3 py-1.5 rounded-xl bg-[#F8FAFC] border-2 border-slate-900 text-lg font-extrabold font-mono-tabular text-slate-900">
+            <div
+              className="text-2xl font-extrabold font-mono-tabular"
+              style={{color: 'var(--primary-color)'}}
+            >
               {formattedPrice}
             </div>
 
@@ -91,25 +93,25 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </p>
           </div>
 
-          <div className="space-y-4 pt-3 border-t-2 border-slate-100">
+          <div className="space-y-4 pt-4 border-t border-slate-100">
             <div className="flex items-center justify-between gap-4">
-              <span className="text-xs font-bold text-slate-800">Jumlah Order</span>
-              <div className="inline-flex items-center rounded-xl bg-[#F8FAFC] border-2 border-slate-900 overflow-hidden">
+              <span className="text-xs font-semibold text-slate-600">Jumlah Order</span>
+              <div className="inline-flex items-center rounded-xl bg-slate-50 border border-slate-200 overflow-hidden">
                 <button
                   type="button"
                   onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="w-9 h-9 flex items-center justify-center text-slate-800 hover:bg-slate-200 transition-colors"
+                  className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   aria-label="Kurangi jumlah"
                 >
                   <Minus size={14} />
                 </button>
-                <span className="w-10 text-center text-sm font-extrabold font-mono-tabular text-slate-900">
+                <span className="w-10 text-center text-sm font-bold font-mono-tabular text-slate-900">
                   {qty}
                 </span>
                 <button
                   type="button"
                   onClick={() => setQty((q) => q + 1)}
-                  className="w-9 h-9 flex items-center justify-center text-slate-800 hover:bg-slate-200 transition-colors"
+                  className="w-9 h-9 flex items-center justify-center text-slate-600 hover:bg-slate-100 hover:text-slate-900 transition-colors"
                   aria-label="Tambah jumlah"
                 >
                   <Plus size={14} />
@@ -118,7 +120,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </div>
 
             <div>
-              <label htmlFor="buyer-note" className="block text-xs font-bold text-slate-700 mb-1.5">
+              <label htmlFor="buyer-note" className="block text-xs font-semibold text-slate-600 mb-1.5">
                 Catatan untuk penjual (opsional)
               </label>
               <input
@@ -127,7 +129,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Contoh: Email pengiriman atau varian..."
-                className="w-full h-10 px-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+                className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30 focus:border-[var(--accent-color)] transition-all"
               />
             </div>
 
@@ -136,18 +138,18 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
                 href={waUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="neo-btn w-full py-3 px-4 rounded-xl text-sm font-extrabold flex items-center justify-center gap-2"
+                className="w-full py-3 px-4 rounded-xl text-sm font-bold flex items-center justify-center gap-2 shadow-sm hover:shadow-md transition-all active:scale-[0.99]"
                 style={{
                   backgroundColor: 'var(--accent-color)',
                   color: 'var(--accent-contrast)',
                 }}
               >
                 <MessageCircle size={17} />
-                <span>Order via WhatsApp</span>
+                <span>Pesan Sekarang via WhatsApp</span>
               </a>
             ) : (
-              <div className="flex items-start gap-2.5 p-3 rounded-xl bg-[#FEF9C3] border-2 border-slate-900 text-xs font-semibold text-slate-900">
-                <AlertCircle size={16} className="shrink-0 mt-0.5 text-slate-900" />
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-amber-50 border border-amber-200/80 text-xs font-medium text-amber-800">
+                <AlertCircle size={16} className="shrink-0 mt-0.5 text-amber-600" />
                 <span>
                   Nomor WhatsApp pemilik toko belum diatur. Silakan atur di tab Desain Web.
                 </span>

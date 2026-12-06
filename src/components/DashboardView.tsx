@@ -62,7 +62,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
     nama_toko: authUser.nama,
     tagline: '',
     warna_utama: '#0F172A',
-    warna_aksen: '#84CC16',
+    warna_aksen: '#2563EB',
     logo_url: '',
     background_url: '',
     no_whatsapp: '',
@@ -160,7 +160,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       });
       await loadDashboard();
       setIsProductModalOpen(false);
-      onNotify('success', editingProduct ? 'Produk berhasil diperbarui.' : 'Produk baru ditambahkan.');
+      onNotify(
+        'success',
+        editingProduct ? 'Produk berhasil diperbarui.' : 'Produk baru ditambahkan.',
+      );
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Gagal menyimpan produk.';
       setErrorMsg(msg);
@@ -221,18 +224,18 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
   return (
     <div className="max-w-[1320px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col lg:flex-row gap-6 items-start">
-      {/* LEFT SIDEBAR (Desktop) + TOP PILL BAR (Mobile) */}
-      <aside className="w-full lg:w-72 shrink-0 space-y-4">
-        {/* Profile Card with Role Badge */}
-        <div className="neo-card p-5 space-y-4">
-          <div className="flex items-start justify-between gap-2">
+      {/* LEFT SIDEBAR (Desktop) + TOP THUMB BAR (Mobile) */}
+      <aside className="w-full lg:w-72 shrink-0 space-y-4 lg:sticky lg:top-24">
+        {/* Profile Card + Quick Lihat Etalase Toko */}
+        <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
             {authUser.role === 'SUPER_ADMIN' ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-[11px] font-extrabold text-slate-900">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-bold">
                 <Crown size={13} />
                 <span>SUPER ADMIN</span>
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#38BDF8] border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-[11px] font-extrabold text-slate-900">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-sky-50 text-sky-700 text-[11px] font-bold">
                 <Store size={13} />
                 <span>RESELLER</span>
               </span>
@@ -242,7 +245,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               type="button"
               onClick={loadDashboard}
               disabled={isLoading}
-              className="p-2 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-slate-900 hover:bg-slate-100"
+              className="p-2 rounded-xl bg-slate-50 border border-slate-200/80 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
               title="Sinkronkan Data"
               aria-label="Sinkronkan Data"
             >
@@ -251,26 +254,26 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
           </div>
 
           <div className="space-y-0.5">
-            <h1 className="text-lg font-extrabold tracking-tight text-slate-900 truncate">
+            <h1 className="text-base font-extrabold tracking-tight text-slate-900 truncate">
               {authUser.nama}
             </h1>
-            <p className="text-xs font-medium text-slate-500 truncate">{authUser.email}</p>
+            <p className="text-xs text-slate-500 truncate">{authUser.email}</p>
           </div>
 
           <button
             type="button"
             onClick={() => onPreviewStorefront(authUser.slug_toko)}
-            className="neo-btn w-full py-2.5 px-3.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2"
+            className="w-full py-2.5 px-3.5 rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-xs hover:shadow-md transition-all active:scale-[0.99]"
             style={{backgroundColor: 'var(--accent-color)', color: 'var(--accent-contrast)'}}
           >
             <ExternalLink size={14} />
-            <span>Lihat Etalase Live (?toko={authUser.slug_toko})</span>
+            <span>Lihat Etalase Toko</span>
           </button>
         </div>
 
-        {/* Navigation Links (Desktop vertical list, Mobile horizontal pill bar) */}
-        <nav className="neo-card p-3">
-          <div className="flex lg:flex-col gap-2 overflow-x-auto pb-1 lg:pb-0">
+        {/* Navigation Links */}
+        <nav className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-2.5">
+          <div className="flex lg:flex-col gap-1.5 overflow-x-auto pb-1 lg:pb-0">
             {visibleNavItems.map((item) => {
               const active = activeTab === item.id;
               return (
@@ -278,10 +281,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all border-2 ${
+                  className={`flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-all ${
                     active
-                      ? 'border-slate-900 shadow-[3px_3px_0px_#0f172a]'
-                      : 'border-transparent text-slate-700 hover:bg-[#FFFDF7] hover:border-slate-200'
+                      ? 'shadow-xs font-bold'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                   style={
                     active
@@ -302,7 +305,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={onOpenGasModal}
-                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-transparent text-slate-700 hover:bg-[#FFFDF7] hover:border-slate-200 transition-colors"
+                className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors"
               >
                 <Settings size={16} />
                 <span>Konfigurasi Server GAS</span>
@@ -312,7 +315,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <button
               type="button"
               onClick={onLogout}
-              className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap border-2 border-transparent text-rose-700 hover:bg-[#FFE4E6] hover:border-slate-900 transition-colors lg:mt-2"
+              className="flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-xs font-semibold whitespace-nowrap text-rose-600 hover:bg-rose-50 transition-colors lg:mt-2"
             >
               <LogOut size={16} />
               <span>Keluar</span>
@@ -323,53 +326,59 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* MAIN DASHBOARD WORKSPACE */}
       <div className="flex-1 min-w-0 w-full space-y-6">
-        {/* 3 Cheerful Summary Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className="neo-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#38BDF8] border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] flex items-center justify-center shrink-0">
-              <Package size={22} className="text-slate-900" />
+        {/* 4 KPI Summary Cards */}
+        <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 sm:p-5 flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-sky-50 text-sky-600 flex items-center justify-center shrink-0">
+              <Package size={20} />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-500">Total Produk Aktif</div>
-              <div className="text-2xl font-extrabold font-mono-tabular text-slate-900">
+              <div className="text-[11px] font-medium text-slate-500 truncate">
+                Total Produk Aktif
+              </div>
+              <div className="text-xl sm:text-2xl font-extrabold font-mono-tabular text-slate-900">
                 {products.length}
               </div>
             </div>
           </div>
 
-          <div className="neo-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#FACC15] border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] flex items-center justify-center shrink-0">
-              <Layers size={22} className="text-slate-900" />
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 sm:p-5 flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <Layers size={20} />
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-500">
-                {authUser.role === 'SUPER_ADMIN'
-                  ? 'Master Kategori'
-                  : 'Pusat vs Pribadi'}
-              </div>
-              <div className="text-xl font-extrabold font-mono-tabular text-slate-900 truncate">
-                {authUser.role === 'SUPER_ADMIN'
-                  ? `${categories.length} Kategori`
-                  : `${centerCount} Pusat · ${ownCount} Saya`}
+              <div className="text-[11px] font-medium text-slate-500 truncate">Produk Pusat</div>
+              <div className="text-xl sm:text-2xl font-extrabold font-mono-tabular text-slate-900">
+                {centerCount}
               </div>
             </div>
           </div>
 
-          <div className="neo-card p-5 flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#84CC16] border-2 border-slate-900 shadow-[3px_3px_0px_#0f172a] flex items-center justify-center shrink-0">
-              {authUser.role === 'SUPER_ADMIN' ? (
-                <Users size={22} className="text-slate-900" />
-              ) : (
-                <Store size={22} className="text-slate-900" />
-              )}
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 sm:p-5 flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+              {authUser.role === 'SUPER_ADMIN' ? <FolderKanban size={20} /> : <Store size={20} />}
             </div>
             <div className="min-w-0">
-              <div className="text-xs font-bold text-slate-500">
-                {authUser.role === 'SUPER_ADMIN' ? 'Reseller Aktif' : 'Slug Toko Aktif'}
+              <div className="text-[11px] font-medium text-slate-500 truncate">
+                {authUser.role === 'SUPER_ADMIN' ? 'Master Kategori' : 'Produk Pribadi'}
               </div>
-              <div className="text-xl font-extrabold font-mono-tabular text-slate-900 truncate">
+              <div className="text-xl sm:text-2xl font-extrabold font-mono-tabular text-slate-900">
+                {authUser.role === 'SUPER_ADMIN' ? categories.length : ownCount}
+              </div>
+            </div>
+          </div>
+
+          <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm p-4 sm:p-5 flex items-center gap-3.5">
+            <div className="w-11 h-11 rounded-2xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+              {authUser.role === 'SUPER_ADMIN' ? <Users size={20} /> : <ExternalLink size={20} />}
+            </div>
+            <div className="min-w-0">
+              <div className="text-[11px] font-medium text-slate-500 truncate">
+                {authUser.role === 'SUPER_ADMIN' ? 'Reseller Aktif' : 'Slug Etalase'}
+              </div>
+              <div className="text-lg sm:text-xl font-extrabold font-mono-tabular text-slate-900 truncate">
                 {authUser.role === 'SUPER_ADMIN'
-                  ? `${activeResellerCount} / ${resellers.length}`
+                  ? `${activeResellerCount}/${resellers.length}`
                   : authUser.slug_toko}
               </div>
             </div>
@@ -377,7 +386,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {errorMsg && (
-          <div className="rounded-2xl bg-[#FFE4E6] border-2 border-slate-900 p-4 text-xs font-bold text-slate-900">
+          <div className="rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs font-medium text-rose-800">
             {errorMsg}
           </div>
         )}
@@ -390,14 +399,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="relative w-full sm:w-72">
                   <Search
                     size={15}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-500"
+                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400"
                   />
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder="Cari nama produk atau ID..."
-                    className="w-full h-10 pl-10 pr-3 rounded-xl bg-white border-2 border-slate-900 text-xs font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
+                    className="w-full h-10 pl-10 pr-3.5 rounded-xl bg-white border border-slate-200 text-xs text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
                   />
                 </div>
 
@@ -405,7 +414,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                   <select
                     value={sourceFilter}
                     onChange={(e) => setSourceFilter(e.target.value as 'ALL' | 'OWN' | 'CENTER')}
-                    className="h-10 px-3 rounded-xl bg-white border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
+                    className="h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
                   >
                     <option value="ALL">Semua Produk ({products.length})</option>
                     <option value="OWN">Milik Saya ({ownCount})</option>
@@ -417,7 +426,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={openCreateProduct}
-                className="neo-btn inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-extrabold whitespace-nowrap shrink-0"
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.98] whitespace-nowrap shrink-0"
                 style={{backgroundColor: 'var(--accent-color)', color: 'var(--accent-contrast)'}}
               >
                 <Plus size={15} />
@@ -427,15 +436,17 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               </button>
             </div>
 
-            <div className="neo-card overflow-hidden">
+            <div className="rounded-2xl bg-white border border-slate-200/80 shadow-sm overflow-hidden">
               {isLoading ? (
-                <div className="p-10 text-center text-xs font-bold text-slate-500">
-                  Memuat data katalog...
+                <div className="p-6 space-y-3">
+                  {Array.from({length: 4}).map((_, idx) => (
+                    <div key={idx} className="h-12 rounded-xl skeleton-shimmer" />
+                  ))}
                 </div>
               ) : filteredProducts.length === 0 ? (
-                <div className="p-10 text-center space-y-2">
-                  <p className="text-sm font-extrabold text-slate-900">Belum ada produk</p>
-                  <p className="text-xs text-slate-600">
+                <div className="p-12 text-center space-y-2">
+                  <p className="text-sm font-bold text-slate-900">Belum ada produk</p>
+                  <p className="text-xs text-slate-500">
                     Klik tombol tambah produk untuk mulai mengisi etalase.
                   </p>
                 </div>
@@ -443,61 +454,61 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
-                      <tr className="border-b-2 border-slate-900 bg-[#F8FAFC] text-[11px] font-extrabold text-slate-700">
-                        <th className="py-3.5 px-4">Produk</th>
-                        <th className="py-3.5 px-4">Kategori</th>
-                        <th className="py-3.5 px-4">Sumber</th>
-                        <th className="py-3.5 px-4">Harga Tampil</th>
-                        <th className="py-3.5 px-4 text-right">Aksi</th>
+                      <tr className="border-b border-slate-200 bg-slate-50/80 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3.5 px-5">Produk</th>
+                        <th className="py-3.5 px-5">Kategori</th>
+                        <th className="py-3.5 px-5">Sumber</th>
+                        <th className="py-3.5 px-5">Harga Tampil</th>
+                        <th className="py-3.5 px-5 text-right">Aksi</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-200 text-xs">
+                    <tbody className="divide-y divide-slate-100 text-xs">
                       {filteredProducts.map((prod) => {
                         const editable = canModifyProduct(prod);
                         return (
-                          <tr key={prod.prod_id} className="hover:bg-[#FFFDF7]">
-                            <td className="py-3.5 px-4">
+                          <tr key={prod.prod_id} className="hover:bg-slate-50/70 transition-colors">
+                            <td className="py-4 px-5">
                               <div className="flex items-center gap-3">
                                 <SafeImage
                                   src={prod.gambar_url}
                                   alt={prod.nama_produk}
-                                  className="w-11 h-11 rounded-xl object-cover border-2 border-slate-900 shrink-0"
+                                  className="w-11 h-11 rounded-xl object-cover border border-slate-200 shrink-0"
                                   iconSize={16}
                                 />
                                 <div className="min-w-0">
-                                  <div className="font-extrabold text-slate-900 truncate max-w-[260px]">
+                                  <div className="font-bold text-slate-900 truncate max-w-[260px]">
                                     {prod.nama_produk}
                                   </div>
-                                  <div className="text-[11px] font-mono-tabular text-slate-500">
+                                  <div className="text-[11px] font-mono-tabular text-slate-400">
                                     {prod.prod_id}
                                   </div>
                                 </div>
                               </div>
                             </td>
-                            <td className="py-3.5 px-4 font-bold text-slate-700 whitespace-nowrap">
+                            <td className="py-4 px-5 font-medium text-slate-600 whitespace-nowrap">
                               {prod.kategori}
                             </td>
-                            <td className="py-3.5 px-4 whitespace-nowrap">
+                            <td className="py-4 px-5 whitespace-nowrap">
                               <span
-                                className={`inline-flex px-2.5 py-1 rounded-full border-2 border-slate-900 text-[10px] font-extrabold text-slate-900 ${
+                                className={`inline-flex px-2.5 py-1 rounded-full text-[11px] font-semibold ${
                                   prod.owner_role === 'SUPER_ADMIN'
-                                    ? 'bg-[#38BDF8]'
-                                    : 'bg-[#84CC16]'
+                                    ? 'bg-sky-50 text-sky-700'
+                                    : 'bg-emerald-50 text-emerald-700'
                                 }`}
                               >
                                 {prod.owner_role === 'SUPER_ADMIN' ? 'Produk Pusat' : 'Milik Saya'}
                               </span>
                             </td>
-                            <td className="py-3.5 px-4 font-mono-tabular font-extrabold text-slate-900 whitespace-nowrap">
+                            <td className="py-4 px-5 font-mono-tabular font-bold text-slate-900 whitespace-nowrap">
                               {formatHargaRupiah(prod.harga_tampil)}
                             </td>
-                            <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                            <td className="py-4 px-5 text-right whitespace-nowrap">
                               {editable ? (
-                                <div className="inline-flex items-center gap-2">
+                                <div className="inline-flex items-center gap-1.5">
                                   <button
                                     type="button"
                                     onClick={() => openEditProduct(prod)}
-                                    className="p-2 rounded-xl bg-white border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-slate-900 hover:bg-slate-50"
+                                    className="p-2 rounded-xl bg-white border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-50 transition-colors"
                                     title="Edit produk"
                                   >
                                     <Edit3 size={14} />
@@ -505,14 +516,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setConfirmDeleteProd(prod)}
-                                    className="p-2 rounded-xl bg-[#FFE4E6] border-2 border-slate-900 shadow-[2px_2px_0px_#0f172a] text-slate-900 hover:bg-rose-200"
+                                    className="p-2 rounded-xl bg-rose-50 border border-rose-200/80 text-rose-600 hover:bg-rose-100 transition-colors"
                                     title="Hapus produk"
                                   >
                                     <Trash2 size={14} />
                                   </button>
                                 </div>
                               ) : (
-                                <span className="text-[11px] font-bold text-slate-400">
+                                <span className="text-[11px] font-medium text-slate-400">
                                   Otomatis dari Pusat
                                 </span>
                               )}
@@ -564,45 +575,45 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         )}
       </div>
 
-      {/* Add / Edit Product Modal */}
+      {/* Add / Edit Product Modal (Spacious 2-Column Form) */}
       {isProductModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="w-full max-w-lg rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 space-y-5">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="w-full max-w-2xl rounded-3xl bg-white border border-slate-200/80 shadow-2xl p-6 sm:p-7 space-y-5">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-extrabold text-slate-900">
+              <h3 className="text-lg font-bold text-slate-900">
                 {editingProduct ? 'Edit Produk' : 'Tambah Produk Baru'}
               </h3>
               <button
                 type="button"
                 onClick={() => setIsProductModalOpen(false)}
-                className="p-1.5 rounded-xl border-2 border-slate-900 text-slate-900 hover:bg-slate-100"
+                className="p-1.5 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
               >
-                <X size={16} />
+                <X size={18} />
               </button>
             </div>
 
             <form onSubmit={handleSaveProduct} className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-800">Nama Produk</label>
-                <input
-                  type="text"
-                  required
-                  value={prodName}
-                  onChange={(e) => setProdName(e.target.value)}
-                  placeholder="Contoh: Template Media Pembelajaran Interaktif"
-                  className="w-full h-10 px-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-sm font-medium text-slate-900 focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-800">Kategori</label>
+                  <label className="block text-xs font-semibold text-slate-700">Nama Produk</label>
+                  <input
+                    type="text"
+                    required
+                    value={prodName}
+                    onChange={(e) => setProdName(e.target.value)}
+                    placeholder="Contoh: Template Media Pembelajaran"
+                    className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-sm text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
+                  />
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">Kategori</label>
                   {categories.length > 0 ? (
                     <select
                       required
                       value={prodCategory}
                       onChange={(e) => setProdCategory(e.target.value)}
-                      className="w-full h-10 px-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-xs font-bold text-slate-900 focus:outline-none"
+                      className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs font-medium text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
                     >
                       <option value="">Pilih Kategori</option>
                       {categories.map((c) => (
@@ -618,15 +629,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                       value={prodCategory}
                       onChange={(e) => setProdCategory(e.target.value)}
                       placeholder="Nama kategori"
-                      className="w-full h-10 px-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-xs font-medium text-slate-900 focus:outline-none"
+                      className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
                     />
                   )}
                 </div>
 
                 <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-slate-800">Harga Tampil</label>
-                  <div className="flex items-stretch h-10 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 overflow-hidden focus-within:ring-2 focus-within:ring-[var(--accent-color)]">
-                    <span className="px-3 flex items-center bg-[#F8FAFC] border-r-2 border-slate-900 text-xs font-extrabold text-slate-700 select-none">
+                  <label className="block text-xs font-semibold text-slate-700">Harga Tampil</label>
+                  <div className="flex items-stretch h-10 rounded-xl bg-slate-50 border border-slate-200 overflow-hidden focus-within:bg-white focus-within:ring-2 focus-within:ring-[var(--accent-color)]/30">
+                    <span className="px-3 flex items-center bg-slate-100 border-r border-slate-200 text-xs font-bold text-slate-600 select-none">
                       Rp
                     </span>
                     <input
@@ -640,29 +651,31 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                     />
                   </div>
                 </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold text-slate-700">
+                    URL Gambar Produk (https://...)
+                  </label>
+                  <input
+                    type="url"
+                    value={prodImage}
+                    onChange={(e) => setProdImage(e.target.value)}
+                    placeholder="https://..."
+                    className="w-full h-10 px-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
+                  />
+                </div>
               </div>
 
               <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-800">
-                  URL Gambar Produk (https://...)
+                <label className="block text-xs font-semibold text-slate-700">
+                  Deskripsi Produk
                 </label>
-                <input
-                  type="url"
-                  value={prodImage}
-                  onChange={(e) => setProdImage(e.target.value)}
-                  placeholder="https://..."
-                  className="w-full h-10 px-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-xs font-medium text-slate-900 focus:outline-none"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-800">Deskripsi Produk</label>
                 <textarea
                   rows={3}
                   value={prodDesc}
                   onChange={(e) => setProdDesc(e.target.value)}
                   placeholder="Jelaskan detail produk, format file, atau cara akses..."
-                  className="w-full p-3 rounded-xl bg-[#FFFDF7] border-2 border-slate-900 text-xs font-medium text-slate-900 focus:outline-none"
+                  className="w-full p-3.5 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--accent-color)]/30"
                 />
               </div>
 
@@ -670,14 +683,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setIsProductModalOpen(false)}
-                  className="neo-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900"
+                  className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"
                 >
                   Batal
                 </button>
                 <button
                   type="submit"
                   disabled={isSavingProduct}
-                  className="neo-btn inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold disabled:opacity-60"
+                  className="inline-flex items-center gap-2 px-5 py-2 rounded-xl text-xs font-bold shadow-sm disabled:opacity-60"
                   style={{backgroundColor: 'var(--accent-color)', color: 'var(--accent-contrast)'}}
                 >
                   {isSavingProduct && <Loader2 size={14} className="animate-spin" />}
@@ -691,9 +704,9 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
       {/* Confirm Delete Product Modal */}
       {confirmDeleteProd && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="w-full max-w-sm rounded-2xl bg-white border-2 border-slate-900 shadow-[6px_6px_0px_#0f172a] p-6 space-y-4">
-            <h3 className="text-base font-extrabold text-slate-900">Hapus Produk?</h3>
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
+          <div className="w-full max-w-sm rounded-3xl bg-white border border-slate-200/80 shadow-2xl p-6 space-y-4">
+            <h3 className="text-base font-bold text-slate-900">Hapus Produk?</h3>
             <p className="text-xs text-slate-600 leading-relaxed">
               Produk <strong>{confirmDeleteProd.nama_produk}</strong> akan dihapus permanen dari katalog.
             </p>
@@ -701,7 +714,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               <button
                 type="button"
                 onClick={() => setConfirmDeleteProd(null)}
-                className="neo-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-white text-slate-900"
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-100 text-slate-700 hover:bg-slate-200"
               >
                 Batal
               </button>
@@ -709,7 +722,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
                 type="button"
                 disabled={isSavingProduct}
                 onClick={() => handleDeleteProduct(confirmDeleteProd)}
-                className="neo-btn px-4 py-2 rounded-xl text-xs font-extrabold bg-[#FB7185] text-slate-900 disabled:opacity-60"
+                className="px-4 py-2 rounded-xl text-xs font-bold bg-rose-600 text-white hover:bg-rose-500 disabled:opacity-60"
               >
                 {isSavingProduct ? 'Menghapus...' : 'Ya, Hapus'}
               </button>
