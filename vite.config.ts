@@ -6,6 +6,7 @@ import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
   return {
+    base: './', // WAJIB agar aset CSS/JS terbaca di subfolder GitHub Pages
     plugins: [
       react(),
       tailwindcss(),
